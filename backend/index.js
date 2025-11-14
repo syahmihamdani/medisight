@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import userRoutes from "./routes/userRoutes.js";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
 dotenv.config();
@@ -23,4 +24,6 @@ app.post("/api/ai", async (req, res) => {
   }
 });
 
-app.listen(5000, () => console.log("✅ Gemini API ready on port 5000"));
+app.use("/api/users", userRoutes);
+
+app.listen(5000, () => console.log("Ready on port 5000"));
