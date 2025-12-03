@@ -10,7 +10,7 @@ import { verifyToken } from "./middleware/authMiddleware.js";
 
 dotenv.config();
 const app = express();
-const allowedOrigins = "https://medisight.vercel.app"
+const allowedOrigins = "https://medisight.vercel.app";
 
 app.use(
   cors({
