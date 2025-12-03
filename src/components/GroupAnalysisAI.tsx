@@ -289,28 +289,6 @@ export function GroupAnalysisAI({ groups }: GroupAnalysisAIProps) {
           </CardContent>
         </Card>
       </div>
-
-      {/* Info Card */}
-      <Card className="shadow-lg border-0 bg-gradient-to-br from-blue-50 to-white">
-        <CardHeader>
-          <CardTitle className="text-lg">ℹ️ About AI Analysis</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2 text-sm text-gray-600">
-          <p>
-            The AI analysis tool provides comprehensive summaries and insights
-            from your student group health metrics data. Use it for:
-          </p>
-          <ul className="list-disc list-inside space-y-1 text-xs text-gray-500 mt-2">
-            <li>Research documentation and publications</li>
-            <li>Identifying trends and patterns in student health data</li>
-            <li>Generating insights for academic presentations</li>
-            <li>Custom analysis based on specific research questions</li>
-          </ul>
-          <p className="text-xs text-gray-500 pt-2 border-t border-gray-200">
-            All analysis is based on aggregated, anonymized group metrics.
-          </p>
-        </CardContent>
-      </Card>
     </div>
   );
 }
