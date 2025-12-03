@@ -7,7 +7,7 @@ import { Badge } from './ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
-import { Users, Download, Plus, BarChart3, User } from 'lucide-react';
+import { Users, Download, Plus, BarChart3, User, Home, TrendingUp, Lightbulb, Heart } from 'lucide-react';
 import { BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { api, GroupMemberWithMetrics, LecturerGroupSummary } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
@@ -276,27 +276,31 @@ export function LecturerDashboard() {
         <TabsList className="w-full h-12 flex gap-2 bg-transparent p-0 border-0">
           <TabsTrigger 
             value="overview" 
-            className="flex-1 text-sm h-12 rounded-md data-[state=active]:bg-[#4FC3F7] data-[state=active]:text-white data-[state=inactive]:bg-transparent data-[state=inactive]:text-gray-600 hover:bg-gray-100 transition-colors"
+            className="flex-1 text-sm h-12 rounded-md data-[state=active]:bg-[#4FC3F7] data-[state=active]:text-white data-[state=inactive]:bg-transparent data-[state=inactive]:text-gray-600 hover:bg-gray-100 transition-colors flex items-center justify-center gap-2"
           >
-            📊 Overview
+            <Home className="w-4 h-4" />
+            <span>Overview</span>
           </TabsTrigger>
           <TabsTrigger 
             value="students" 
-            className="flex-1 text-sm h-12 rounded-md data-[state=active]:bg-[#4FC3F7] data-[state=active]:text-white data-[state=inactive]:bg-transparent data-[state=inactive]:text-gray-600 hover:bg-gray-100 transition-colors"
+            className="flex-1 text-sm h-12 rounded-md data-[state=active]:bg-[#4FC3F7] data-[state=active]:text-white data-[state=inactive]:bg-transparent data-[state=inactive]:text-gray-600 hover:bg-gray-100 transition-colors flex items-center justify-center gap-2"
           >
-            👩‍🎓 Student Data
+            <TrendingUp className="w-4 h-4" />
+            <span>Student Data</span>
           </TabsTrigger>
           <TabsTrigger 
             value="groups" 
-            className="flex-1 text-sm h-12 rounded-md data-[state=active]:bg-[#4FC3F7] data-[state=active]:text-white data-[state=inactive]:bg-transparent data-[state=inactive]:text-gray-600 hover:bg-gray-100 transition-colors"
+            className="flex-1 text-sm h-12 rounded-md data-[state=active]:bg-[#4FC3F7] data-[state=active]:text-white data-[state=inactive]:bg-transparent data-[state=inactive]:text-gray-600 hover:bg-gray-100 transition-colors flex items-center justify-center gap-2"
           >
-            📋 Manage Groups
+            <Users className="w-4 h-4" />
+            <span>Manage Groups</span>
           </TabsTrigger>
           <TabsTrigger 
             value="ai-analysis" 
-            className="flex-1 text-sm h-12 rounded-md data-[state=active]:bg-[#4FC3F7] data-[state=active]:text-white data-[state=inactive]:bg-transparent data-[state=inactive]:text-gray-600 hover:bg-gray-100 transition-colors"
+            className="flex-1 text-sm h-12 rounded-md data-[state=active]:bg-[#4FC3F7] data-[state=active]:text-white data-[state=inactive]:bg-transparent data-[state=inactive]:text-gray-600 hover:bg-gray-100 transition-colors flex items-center justify-center gap-2"
           >
-            🤖 AI Analysis
+            <Heart className="w-4 h-4" />
+            <span>AI Analysis</span>
           </TabsTrigger>
         </TabsList>
 
