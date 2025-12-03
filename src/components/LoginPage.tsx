@@ -1,25 +1,67 @@
-import { useState } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
-import { Button } from './ui/button';
-import { Input } from './ui/input';
-import { Label } from './ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
-import { Heart, Mail, Lock, UserCircle } from 'lucide-react';
+import { useState } from "react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "./ui/card";
+import { Button } from "./ui/button";
+import { Input } from "./ui/input";
+import { Label } from "./ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "./ui/select";
+import { Heart, Mail, Lock, UserCircle, AlertCircle, CheckCircle } from "lucide-react";
+import { Alert, AlertDescription } from "./ui/alert";
+import { api } from "../lib/api";
+import { useAuth } from "../context/AuthContext";
 
 interface LoginPageProps {
-  onLogin: (role: 'user' | 'lecturer', email: string) => void;
+  onAuthenticated?: () => void;
 }
 
-export function LoginPage({ onLogin }: LoginPageProps) {
+export function LoginPage({ onAuthenticated }: LoginPageProps) {
   const [isRegistering, setIsRegistering] = useState(false);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [role, setRole] = useState<'user' | 'lecturer'>('user');
-  const [name, setName] = useState('');
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [role, setRole] = useState<"user" | "lecturer">("user");
+  const [name, setName] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+  const { login } = useAuth();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    onLogin(role, email || 'User');
+    setError("");
+    setSuccessMessage("");
+
+    try {
+      setLoading(true);
+      if (isRegistering) {
+        await api.register({ name, email, password, role });
+        setSuccessMessage("Account created! You can now log in.");
+        setIsRegistering(false);
+        setPassword("");
+      } else {
+        const response = await api.login(email, password);
+        login({ token: response.token, user: response.user });
+        onAuthenticated?.();
+      }
+    } catch (err) {
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError("Something went wrong. Please try again.");
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -70,16 +112,29 @@ export function LoginPage({ onLogin }: LoginPageProps) {
               <Heart className="w-16 h-16 text-[#4FC3F7] mx-auto mb-2" />
               <h2 className="text-3xl text-[#4FC3F7]">MediSight</h2>
             </div>
-            <CardTitle className="text-2xl">{isRegistering ? 'Create Account' : 'Welcome Back'}</CardTitle>
+            <CardTitle className="text-2xl">
+              {isRegistering ? "Create Account" : "Welcome Back"}
+            </CardTitle>
             <CardDescription>
-              {isRegistering 
-                ? 'Start your health tracking journey' 
-                : 'Sign in to access your health dashboard'
-              }
+              {isRegistering
+                ? "Start your health tracking journey"
+                : "Sign in to access your health dashboard"}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-5">
+              {error && (
+                <Alert className="bg-red-50 border-red-200 text-red-700">
+                  <AlertCircle className="w-4 h-4" />
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              )}
+              {successMessage && (
+                <Alert className="bg-green-50 border-green-200 text-green-700">
+                  <CheckCircle className="w-4 h-4" />
+                  <AlertDescription>{successMessage}</AlertDescription>
+                </Alert>
+              )}
               {isRegistering && (
                 <div className="space-y-2">
                   <Label htmlFor="name">Full Name</Label>
@@ -128,23 +183,14 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                     required
                   />
                 </div>
-              </div>
+              </div>  
 
-              <div className="space-y-2">
-                <Label htmlFor="role">Login As</Label>
-                <Select value={role} onValueChange={(value: 'user' | 'lecturer') => setRole(value)}>
-                  <SelectTrigger id="role" className="h-11">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="user">User (Student)</SelectItem>
-                    <SelectItem value="lecturer">Lecturer (Researcher)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <Button type="submit" className="w-full h-11 bg-[#4FC3F7] hover:bg-[#4FC3F7]/90 text-white">
-                {isRegistering ? 'Register' : 'Login'}
+              <Button
+                type="submit"
+                disabled={loading}
+                className="w-full h-11 bg-[#4FC3F7] hover:bg-[#4FC3F7]/90 text-white"
+              >
+                {loading ? "Please wait..." : isRegistering ? "Register" : "Login"}
               </Button>
 
               {!isRegistering && (
@@ -155,7 +201,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
 
               <div className="text-center pt-4 border-t">
                 <span className="text-sm text-gray-600">
-                  {isRegistering ? 'Already have an account?' : "Don't have an account?"}
+                  {isRegistering ? "Already have an account?" : "Don't have an account?"}
                 </span>
                 <Button
                   type="button"
@@ -163,7 +209,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                   onClick={() => setIsRegistering(!isRegistering)}
                   className="text-[#4FC3F7] ml-1"
                 >
-                  {isRegistering ? 'Login' : 'Register'}
+                  {isRegistering ? "Login" : "Register"}
                 </Button>
               </div>
             </form>

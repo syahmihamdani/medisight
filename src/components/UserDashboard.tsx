@@ -1,4 +1,4 @@
-import { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Card,
   CardContent,
@@ -32,6 +32,8 @@ import {
   ActivityLog,
 } from "./ActivityTracker";
 import { GroupJoin } from "./GroupJoin";
+import { api } from "../lib/api";
+import { useAuth } from "../context/AuthContext";
 
 interface HealthMetrics {
   bmi: number;
@@ -57,6 +59,7 @@ export function UserDashboard({
   userName,
   onNavigate,
 }: UserDashboardProps) {
+  const { token } = useAuth();
   const [formData, setFormData] = useState({
     age: "",
     gender: "male",
@@ -81,6 +84,21 @@ export function UserDashboard({
       }
     | undefined
   >(undefined);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const [loadingMetrics, setLoadingMetrics] = useState(false);
+  const [groupLoading, setGroupLoading] = useState(false);
+  const [groupError, setGroupError] = useState("");
+
+  useEffect(() => {
+    if (!token) return;
+    const fetchInitialData = async () => {
+      await Promise.all([loadLatestMetrics(), loadGroup()]);
+    };
+    fetchInitialData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
 
   const handleActivityChange = (activities: ActivityLog[]) => {
     setActivityLogs(activities);
@@ -93,6 +111,122 @@ export function UserDashboard({
     ) {
       // Trigger recalculation after a short delay to allow state update
       setTimeout(() => calculateMetrics(), 100);
+    }
+  };
+
+  const loadLatestMetrics = async () => {
+    if (!token) return;
+    try {
+      setLoadingMetrics(true);
+      const response = await api.getLatestMetrics(token);
+      if (response.metric) {
+        const metric = response.metric;
+        setFormData({
+          age: metric.age.toString(),
+          gender: metric.gender,
+          height: metric.height_cm.toString(),
+          weight: metric.weight_kg.toString(),
+          activityLevel: metric.activity_level,
+        });
+        setActivityLogs(
+          (metric.activity_logs as ActivityLog[])?.map((log) => ({
+            ...log,
+            id: log.id ?? `${Date.now()}_${Math.random()}`,
+          })) ?? [],
+        );
+        setMetrics({
+          bmi: metric.bmi,
+          bmiCategory: metric.bmi_category,
+          bmr: metric.bmr,
+          tee: metric.tee,
+          categoryColor:
+            metric.bmi_category === "Normal"
+              ? "bg-green-500"
+              : metric.bmi_category === "Overweight"
+                ? "bg-orange-500"
+                : metric.bmi_category === "Obese"
+                  ? "bg-red-500"
+                  : "bg-yellow-500",
+          activityCalories:
+            metric.activity_calories ?? undefined,
+        });
+      }
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message.toLowerCase().includes("no metrics")
+      ) {
+        setMetrics(null);
+      } else {
+        console.warn("Failed to load metrics", error);
+      }
+    } finally {
+      setLoadingMetrics(false);
+    }
+  };
+
+  const mapGroupResponse = (group: any) => ({
+    id: String(group.group_id),
+    name: group.name,
+    description: group.description,
+    joinCode: group.join_code,
+  });
+
+  const loadGroup = async () => {
+    if (!token) return;
+    try {
+      setGroupLoading(true);
+      setGroupError("");
+      const response = await api.getMyGroup(token);
+      if (response.group) {
+        setCurrentGroup(mapGroupResponse(response.group));
+      }
+    } catch (error) {
+      setCurrentGroup(undefined);
+      if (
+        error instanceof Error &&
+        !error.message.toLowerCase().includes("no group")
+      ) {
+        setGroupError(error.message);
+      }
+    } finally {
+      setGroupLoading(false);
+    }
+  };
+
+  const handleBackendJoinGroup = async (code: string) => {
+    if (!token) throw new Error("You must be logged in to join a group.");
+    setGroupError("");
+    setGroupLoading(true);
+    try {
+      const response = await api.joinGroup(token, code);
+      setCurrentGroup(mapGroupResponse(response.group));
+    } catch (error) {
+      if (error instanceof Error) {
+        setGroupError(error.message);
+        throw error;
+      }
+      throw new Error("Failed to join group");
+    } finally {
+      setGroupLoading(false);
+    }
+  };
+
+  const handleBackendLeaveGroup = async () => {
+    if (!token) return;
+    setGroupError("");
+    setGroupLoading(true);
+    try {
+      await api.leaveGroup(token);
+      setCurrentGroup(undefined);
+    } catch (error) {
+      if (error instanceof Error) {
+        setGroupError(error.message);
+        throw error;
+      }
+      throw new Error("Failed to leave group");
+    } finally {
+      setGroupLoading(false);
     }
   };
 
@@ -125,6 +259,8 @@ export function UserDashboard({
 
   const calculateMetrics = () => {
     setIsCalculating(true);
+    setSaveMessage("");
+    setSaveError("");
 
     // Simulate calculation delay
     setTimeout(() => {
@@ -198,6 +334,37 @@ export function UserDashboard({
 
       setIsCalculating(false);
     }, 1000);
+  };
+
+  const handleSaveMetrics = async () => {
+    if (!token || !metrics) {
+      setSaveError("Please log in and calculate your metrics first.");
+      return;
+    }
+    setIsSaving(true);
+    setSaveMessage("");
+    setSaveError("");
+    try {
+      await api.createMetric(token, {
+        age: Number(formData.age),
+        gender: formData.gender as "male" | "female",
+        heightCm: Number(formData.height),
+        weightKg: Number(formData.weight),
+        activityLevel: formData.activityLevel,
+        activityLogs,
+        activityCalories: metrics.activityCalories,
+      });
+      setSaveMessage("Metrics saved to your history!");
+      await loadLatestMetrics();
+    } catch (error) {
+      if (error instanceof Error) {
+        setSaveError(error.message);
+      } else {
+        setSaveError("Failed to save metrics");
+      }
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -416,36 +583,44 @@ export function UserDashboard({
           {/* Group Join Component */}
           <GroupJoin
             currentGroup={currentGroup}
-            onJoinGroup={(code) => {
-              // Mock groups
-              const groups = [
-                {
-                  id: "1",
-                  name: "Computer Science Year 3",
-                  description: "Third year CS students",
-                  joinCode: "CS2025",
-                },
-                {
-                  id: "2",
-                  name: "Engineering Year 2",
-                  description: "Second year engineering cohort",
-                  joinCode: "ENG2024",
-                },
-                {
-                  id: "3",
-                  name: "Business Studies Year 1",
-                  description: "First year business students",
-                  joinCode: "BUS2025",
-                },
-              ];
-              const group = groups.find(
-                (g) => g.joinCode === code,
-              );
-              if (group) {
-                setCurrentGroup(group);
+            onJoinGroup={async (code) => {
+              if (!token) {
+                throw new Error('You must be logged in to join a group');
+              }
+              try {
+                const response = await api.joinGroup(token, code);
+                if (response.group) {
+                  setCurrentGroup(mapGroupResponse(response.group));
+                } else {
+                  throw new Error('Failed to join group. No group data received.');
+                }
+              } catch (error) {
+                // Clear group state on error
+                setCurrentGroup(undefined);
+                if (error instanceof Error) {
+                  throw error;
+                }
+                throw new Error('Failed to join group. Please try again.');
               }
             }}
-            onLeaveGroup={() => setCurrentGroup(undefined)}
+            onLeaveGroup={async () => {
+              if (!token) {
+                throw new Error('You must be logged in to leave a group');
+              }
+              try {
+                await api.leaveGroup(token);
+                setCurrentGroup(undefined);
+                // Reload to ensure state is cleared
+                await loadGroup();
+              } catch (error) {
+                if (error instanceof Error) {
+                  throw error;
+                }
+                throw new Error('Failed to leave group. Please try again.');
+              }
+            }}
+            isLoading={groupLoading}
+            serverError={groupError}
           />
 
           <Card className="shadow-lg border-0 bg-gradient-to-br from-[#4FC3F7]/10 to-white">
@@ -471,20 +646,33 @@ export function UserDashboard({
                 <Zap className="w-4 h-4 mr-2" />
                 Recommendations
               </Button>
+              <Button
+                variant="outline"
+                className="w-full justify-start h-11 border-purple-300 hover:bg-purple-50"
+                onClick={() => onNavigate("ai-assistant")}
+              >
+                <Activity className="w-4 h-4 mr-2" />
+                Ask AI Assistant
+              </Button>
             </CardContent>
           </Card>
         </div>
       </div>
 
       {/* Results Panel */}
-      {metrics && (
+      {(metrics || loadingMetrics) && (
         <div className="mt-8 space-y-6">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <h2 className="text-2xl flex items-center gap-2">
               <Activity className="w-6 h-6 text-[#4FC3F7]" />
               Your Results
             </h2>
-            {activityLogs.length > 0 && (
+            {loadingMetrics && (
+              <Badge className="bg-gray-200 text-gray-700 border-0">
+                Refreshing...
+              </Badge>
+            )}
+            {!loadingMetrics && activityLogs.length > 0 && (
               <Badge className="bg-[#A5D6A7] text-white border-0">
                 ✓ Using {activityLogs.length} logged activit
                 {activityLogs.length === 1 ? "y" : "ies"}
@@ -492,102 +680,119 @@ export function UserDashboard({
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* BMI Card */}
-            <Card className="shadow-lg border-0 overflow-hidden">
-              <div className="h-2 bg-gradient-to-r from-[#4FC3F7] to-[#A5D6A7]"></div>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm text-gray-600 flex items-center gap-2">
-                  <Scale className="w-4 h-4" />
-                  Body Mass Index (BMI)
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-4xl mb-2">
-                  {metrics.bmi}
-                </div>
-                <Badge
-                  className={`${metrics.categoryColor} text-white border-0`}
-                >
-                  {metrics.bmiCategory}
-                </Badge>
-                <p className="text-xs text-gray-500 mt-3">
-                  Normal range: 18.5 - 24.9
-                </p>
-              </CardContent>
-            </Card>
+          {metrics ? (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {/* BMI Card */}
+                <Card className="shadow-lg border-0 overflow-hidden">
+                  <div className="h-2 bg-gradient-to-r from-[#4FC3F7] to-[#A5D6A7]"></div>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-sm text-gray-600 flex items-center gap-2">
+                      <Scale className="w-4 h-4" />
+                      Body Mass Index (BMI)
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-4xl mb-2">
+                      {metrics.bmi}
+                    </div>
+                    <Badge
+                      className={`${metrics.categoryColor} text-white border-0`}
+                    >
+                      {metrics.bmiCategory}
+                    </Badge>
+                    <p className="text-xs text-gray-500 mt-3">
+                      Normal range: 18.5 - 24.9
+                    </p>
+                  </CardContent>
+                </Card>
 
-            {/* BMR Card */}
-            <Card className="shadow-lg border-0 overflow-hidden">
-              <div className="h-2 bg-gradient-to-r from-[#A5D6A7] to-[#4FC3F7]"></div>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm text-gray-600 flex items-center gap-2">
-                  <Flame className="w-4 h-4" />
-                  Basal Metabolic Rate (BMR)
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-4xl mb-2">
-                  {metrics.bmr}
-                </div>
-                <p className="text-sm text-gray-600">
-                  kcal/day
-                </p>
-                <p className="text-xs text-gray-500 mt-3">
-                  Calories burned at rest
-                </p>
-              </CardContent>
-            </Card>
-
-            {/* TEE Card */}
-            <Card className="shadow-lg border-0 overflow-hidden">
-              <div className="h-2 bg-gradient-to-r from-[#4FC3F7] to-[#A5D6A7]"></div>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm text-gray-600 flex items-center gap-2">
-                  <Zap className="w-4 h-4" />
-                  Total Energy Expenditure (TEE)
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-4xl mb-2">
-                  {metrics.tee}
-                </div>
-                <p className="text-sm text-gray-600">
-                  kcal/day
-                </p>
-                {metrics.activityCalories !== undefined ? (
-                  <div className="text-xs text-gray-500 mt-3">
-                    <p>BMR: {metrics.bmr} kcal/day</p>
-                    <p className="text-[#A5D6A7]">
-                      + Activity: {metrics.activityCalories}{" "}
+                {/* BMR Card */}
+                <Card className="shadow-lg border-0 overflow-hidden">
+                  <div className="h-2 bg-gradient-to-r from-[#A5D6A7] to-[#4FC3F7]"></div>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-sm text-gray-600 flex items-center gap-2">
+                      <Flame className="w-4 h-4" />
+                      Basal Metabolic Rate (BMR)
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-4xl mb-2">
+                      {metrics.bmr}
+                    </div>
+                    <p className="text-sm text-gray-600">
                       kcal/day
                     </p>
-                  </div>
-                ) : (
-                  <p className="text-xs text-gray-500 mt-3">
-                    Daily calorie needs
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-          </div>
+                    <p className="text-xs text-gray-500 mt-3">
+                      Calories burned at rest
+                    </p>
+                  </CardContent>
+                </Card>
 
-          {/* Action Buttons */}
-          <div className="flex gap-4">
-            <Button
-              onClick={() => onNavigate("recommendations")}
-              className="bg-[#A5D6A7] hover:bg-[#A5D6A7]/90 text-white"
-            >
-              View Recommendations
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => onNavigate("history")}
-              className="border-[#4FC3F7] text-[#4FC3F7] hover:bg-[#4FC3F7]/10"
-            >
-              Save to History
-            </Button>
-          </div>
+                {/* TEE Card */}
+                <Card className="shadow-lg border-0 overflow-hidden">
+                  <div className="h-2 bg-gradient-to-r from-[#4FC3F7] to-[#A5D6A7]"></div>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-sm text-gray-600 flex items-center gap-2">
+                      <Zap className="w-4 h-4" />
+                      Total Energy Expenditure (TEE)
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-4xl mb-2">
+                      {metrics.tee}
+                    </div>
+                    <p className="text-sm text-gray-600">
+                      kcal/day
+                    </p>
+                    {metrics.activityCalories !== undefined ? (
+                      <div className="text-xs text-gray-500 mt-3">
+                        <p>BMR: {metrics.bmr} kcal/day</p>
+                        <p className="text-[#A5D6A7]">
+                          + Activity: {metrics.activityCalories}{" "}
+                          kcal/day
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-gray-500 mt-3">
+                        Daily calorie needs
+                      </p>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex flex-col gap-2 sm:flex-row sm:gap-4">
+                <Button
+                  onClick={() => onNavigate("recommendations")}
+                  className="bg-[#A5D6A7] hover:bg-[#A5D6A7]/90 text-white"
+                >
+                  View Recommendations
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={handleSaveMetrics}
+                  disabled={!metrics || isSaving}
+                  className="border-[#4FC3F7] text-[#4FC3F7] hover:bg-[#4FC3F7]/10"
+                >
+                  {isSaving ? "Saving..." : "Save to History"}
+                </Button>
+              </div>
+              {saveMessage && (
+                <p className="text-sm text-green-600 mt-2">{saveMessage}</p>
+              )}
+              {saveError && (
+                <p className="text-sm text-red-600 mt-2">{saveError}</p>
+              )}
+            </>
+          ) : (
+            <p className="text-sm text-gray-500">
+              {loadingMetrics
+                ? "Loading your latest metrics..."
+                : "No saved metrics yet. Enter your details and calculate to see results."}
+            </p>
+          )}
         </div>
       )}
     </div>

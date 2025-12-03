@@ -4,7 +4,8 @@ import {
   handleGetUserById,
   handleDeleteUser,
   handleRegister,
-  handleLogin
+  handleLogin,
+  handleGetProfile,
 } from "../controllers/userController.js";
 import { verifyToken } from "../middleware/authMiddleware.js";
 
@@ -15,6 +16,7 @@ router.post("/register", handleRegister);
 router.post("/login", handleLogin);
 
 // Protected
+router.get("/me", verifyToken, handleGetProfile);
 router.get("/", verifyToken, handleGetUsers);
 router.get("/:id", verifyToken, handleGetUserById);
 router.delete("/:id", verifyToken, handleDeleteUser);

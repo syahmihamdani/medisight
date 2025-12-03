@@ -17,24 +17,20 @@ interface Group {
 
 interface GroupJoinProps {
   currentGroup?: Group;
-  onJoinGroup?: (groupCode: string) => void;
-  onLeaveGroup?: () => void;
+  onJoinGroup?: (groupCode: string) => Promise<void> | void;
+  onLeaveGroup?: () => Promise<void> | void;
+  isLoading?: boolean;
+  serverError?: string;
 }
 
-export function GroupJoin({ currentGroup, onJoinGroup, onLeaveGroup }: GroupJoinProps) {
+export function GroupJoin({ currentGroup, onJoinGroup, onLeaveGroup, isLoading, serverError }: GroupJoinProps) {
   const [joinCode, setJoinCode] = useState('');
   const [showJoinDialog, setShowJoinDialog] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Mock available groups (in real app, this would come from backend)
-  const availableGroups: Group[] = [
-    { id: '1', name: 'Computer Science Year 3', description: 'Third year CS students', joinCode: 'CS2025' },
-    { id: '2', name: 'Engineering Year 2', description: 'Second year engineering cohort', joinCode: 'ENG2024' },
-    { id: '3', name: 'Business Studies Year 1', description: 'First year business students', joinCode: 'BUS2025' }
-  ];
-
-  const handleJoin = () => {
+  const handleJoin = async () => {
     setError('');
     setSuccess('');
     
@@ -43,26 +39,44 @@ export function GroupJoin({ currentGroup, onJoinGroup, onLeaveGroup }: GroupJoin
       return;
     }
 
-    const group = availableGroups.find(g => g.joinCode.toUpperCase() === joinCode.toUpperCase());
-    
-    if (group) {
-      setSuccess(`Successfully joined ${group.name}!`);
+    if (!onJoinGroup) {
+      setError('Joining is not available right now.');
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      await onJoinGroup(joinCode.toUpperCase());
+      setSuccess('Successfully joined the group!');
       setTimeout(() => {
-        if (onJoinGroup) {
-          onJoinGroup(joinCode.toUpperCase());
-        }
         setShowJoinDialog(false);
         setJoinCode('');
         setSuccess('');
-      }, 1500);
-    } else {
-      setError('Invalid join code. Please check and try again.');
+      }, 1200);
+    } catch (err) {
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError('Failed to join group. Please try again.');
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  const handleLeave = () => {
-    if (onLeaveGroup) {
-      onLeaveGroup();
+  const handleLeave = async () => {
+    if (!onLeaveGroup) return;
+    try {
+      setIsSubmitting(true);
+      await onLeaveGroup();
+    } catch (err) {
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError('Failed to leave group');
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -93,9 +107,10 @@ export function GroupJoin({ currentGroup, onJoinGroup, onLeaveGroup }: GroupJoin
               variant="outline" 
               className="w-full text-red-600 border-red-200 hover:bg-red-50 hover:border-red-300"
               onClick={handleLeave}
+              disabled={isSubmitting || isLoading}
             >
               <LeaveIcon className="w-4 h-4 mr-2" />
-              Leave Group
+              {isSubmitting ? 'Removing...' : 'Leave Group'}
             </Button>
             <p className="text-xs text-gray-500 text-center">
               Your health data will be shared anonymously with the group researcher
@@ -109,11 +124,18 @@ export function GroupJoin({ currentGroup, onJoinGroup, onLeaveGroup }: GroupJoin
               <p className="text-xs text-gray-500">Join a research group to participate in studies</p>
             </div>
             
-            <Dialog open={showJoinDialog} onOpenChange={setShowJoinDialog}>
+            <Dialog open={showJoinDialog} onOpenChange={(value) => {
+              if (!value) {
+                setError('');
+                setSuccess('');
+                setJoinCode('');
+              }
+              setShowJoinDialog(value);
+            }}>
               <DialogTrigger asChild>
-                <Button className="w-full bg-gradient-to-r from-[#4FC3F7] to-[#A5D6A7] text-white hover:opacity-90">
+                <Button className="w-full bg-gradient-to-r from-[#4FC3F7] to-[#A5D6A7] text-white hover:opacity-90" disabled={isLoading}>
                   <UserPlus className="w-4 h-4 mr-2" />
-                  Join a Group
+                  {isLoading ? 'Loading...' : 'Join a Group'}
                 </Button>
               </DialogTrigger>
               <DialogContent>
@@ -156,13 +178,15 @@ export function GroupJoin({ currentGroup, onJoinGroup, onLeaveGroup }: GroupJoin
                   <Button 
                     onClick={handleJoin} 
                     className="w-full bg-[#4FC3F7] hover:bg-[#4FC3F7]/90 text-white"
-                    disabled={!joinCode.trim() || !!success}
+                    disabled={!joinCode.trim() || !!success || isSubmitting}
                   >
                     {success ? (
                       <>
                         <Check className="w-4 h-4 mr-2" />
                         Joined Successfully
                       </>
+                    ) : isSubmitting ? (
+                      "Joining..."
                     ) : (
                       <>
                         <UserPlus className="w-4 h-4 mr-2" />
@@ -183,6 +207,9 @@ export function GroupJoin({ currentGroup, onJoinGroup, onLeaveGroup }: GroupJoin
               </ul>
             </div>
           </div>
+        )}
+        {serverError && (
+          <p className="text-xs text-red-600">{serverError}</p>
         )}
       </CardContent>
     </Card>

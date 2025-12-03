@@ -27,3 +27,14 @@ export async function deleteUser(id) {
   const result = await pool.query("DELETE FROM users WHERE user_id = $1 RETURNING *", [id]);
   return result.rows[0];
 }
+
+export async function getUsersByIds(ids = []) {
+  if (ids.length === 0) return [];
+  const result = await pool.query(
+    `SELECT user_id, name, email, role
+     FROM users
+     WHERE user_id = ANY($1::int[])`,
+    [ids],
+  );
+  return result.rows;
+}

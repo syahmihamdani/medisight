@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Badge } from './ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Area, AreaChart } from 'recharts';
-import { ArrowLeft, Calendar, Search, TrendingUp, TrendingDown } from 'lucide-react';
+import { ArrowLeft, Calendar, Search, TrendingUp, TrendingDown, Loader2 } from 'lucide-react';
+import { api, MetricRecord } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
 
 interface HistoryPageProps {
   onNavigate: (page: 'dashboard' | 'history' | 'recommendations' | 'settings') => void;
@@ -13,33 +15,69 @@ interface HistoryPageProps {
 
 export function HistoryPage({ onNavigate }: HistoryPageProps) {
   const [searchDate, setSearchDate] = useState('');
+  const [historyData, setHistoryData] = useState<MetricRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const { token } = useAuth();
 
-  // Mock historical data
-  const historyData = [
-    { id: 1, date: '2025-10-13', bmi: 26.3, bmr: 1680, tee: 2604, activity: 'Moderate', status: 'Overweight' },
-    { id: 2, date: '2025-10-06', bmi: 26.8, bmr: 1685, tee: 2612, activity: 'Moderate', status: 'Overweight' },
-    { id: 3, date: '2025-09-29', bmi: 27.1, bmr: 1690, tee: 2620, activity: 'Light', status: 'Overweight' },
-    { id: 4, date: '2025-09-22', bmi: 27.5, bmr: 1695, tee: 2333, activity: 'Light', status: 'Overweight' },
-    { id: 5, date: '2025-09-15', bmi: 27.8, bmr: 1700, tee: 2338, activity: 'Sedentary', status: 'Overweight' },
-    { id: 6, date: '2025-09-08', bmi: 28.2, bmr: 1705, tee: 2046, activity: 'Sedentary', status: 'Overweight' }
-  ];
+  useEffect(() => {
+    if (!token) return;
+    const fetchHistory = async () => {
+      try {
+        setLoading(true);
+        setError('');
+        const response = await api.getMetrics(token);
+        setHistoryData(response.metrics);
+      } catch (err) {
+        if (err instanceof Error) {
+          setError(err.message);
+        } else {
+          setError('Failed to load history');
+        }
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchHistory();
+  }, [token]);
 
-  const chartData = [...historyData].reverse().map(item => ({
-    date: item.date,
-    BMI: item.bmi,
-    BMR: item.bmr / 100,
-    TEE: item.tee / 100
-  }));
+  const formattedHistory = useMemo(
+    () =>
+      historyData.map((metric) => ({
+        id: metric.metric_id,
+        date: new Date(metric.recorded_at).toISOString().split('T')[0],
+        bmi: metric.bmi,
+        bmr: metric.bmr,
+        tee: metric.tee,
+        activity: metric.activity_level,
+        status: metric.bmi_category,
+      })),
+    [historyData],
+  );
 
-  const filteredData = searchDate
-    ? historyData.filter(item => item.date.includes(searchDate))
-    : historyData;
+  const filteredData = useMemo(() => {
+    if (!searchDate) return formattedHistory;
+    return formattedHistory.filter((record) =>
+      record.date.includes(searchDate),
+    );
+  }, [formattedHistory, searchDate]);
 
-  // Calculate trends
-  const latestBMI = historyData[0].bmi;
-  const previousBMI = historyData[1].bmi;
+  const chartData = filteredData
+    .slice()
+    .reverse()
+    .map((item) => ({
+      date: item.date,
+      BMI: item.bmi,
+      BMR: item.bmr / 100,
+      TEE: item.tee / 100,
+    }));
+
+  const latestBMI = formattedHistory[0]?.bmi ?? 0;
+  const previousBMI = formattedHistory[1]?.bmi ?? latestBMI;
   const bmiChange = latestBMI - previousBMI;
   const isImproving = bmiChange < 0;
+
+  const hasData = formattedHistory.length > 0;
 
   return (
     <div className="p-4 md:p-8 max-w-7xl mx-auto">
@@ -72,6 +110,9 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
             />
           </div>
         </div>
+        {error && (
+          <p className="text-sm text-red-600 mt-3">{error}</p>
+        )}
       </div>
 
       {/* Summary Cards */}
@@ -81,7 +122,7 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
             <CardTitle className="text-sm text-gray-600">Total Records</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl">{historyData.length}</div>
+            <div className="text-3xl">{formattedHistory.length}</div>
             <p className="text-xs text-gray-500 mt-2">Measurements recorded</p>
           </CardContent>
         </Card>
@@ -91,9 +132,9 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
             <CardTitle className="text-sm text-gray-600">Latest BMI</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl">{latestBMI}</div>
+            <div className="text-3xl">{latestBMI?.toFixed ? latestBMI.toFixed(1) : latestBMI}</div>
             <Badge className={`${isImproving ? 'bg-green-500' : 'bg-orange-500'} text-white border-0 mt-2`}>
-              {historyData[0].status}
+              {formattedHistory[0]?.status || 'N/A'}
             </Badge>
           </CardContent>
         </Card>
@@ -118,28 +159,42 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
         </Card>
       </div>
 
+      {/* Loading State */}
+      {loading && !hasData && (
+        <div className="flex items-center gap-3 py-12 justify-center text-gray-500">
+          <Loader2 className="w-5 h-5 animate-spin" />
+          <span>Loading your history...</span>
+        </div>
+      )}
+
       {/* BMI Trend Chart */}
       <Card className="mb-8 shadow-lg border-0">
         <CardHeader>
           <CardTitle>BMI Trend Over Time</CardTitle>
         </CardHeader>
         <CardContent>
-          <ResponsiveContainer width="100%" height={300}>
-            <AreaChart data={chartData}>
-              <defs>
-                <linearGradient id="colorBMI" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#4FC3F7" stopOpacity={0.8}/>
-                  <stop offset="95%" stopColor="#4FC3F7" stopOpacity={0}/>
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="date" />
-              <YAxis />
-              <Tooltip />
-              <Legend />
-              <Area type="monotone" dataKey="BMI" stroke="#4FC3F7" fillOpacity={1} fill="url(#colorBMI)" />
-            </AreaChart>
-          </ResponsiveContainer>
+          {hasData ? (
+            <ResponsiveContainer width="100%" height={300}>
+              <AreaChart data={chartData}>
+                <defs>
+                  <linearGradient id="colorBMI" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#4FC3F7" stopOpacity={0.8}/>
+                    <stop offset="95%" stopColor="#4FC3F7" stopOpacity={0}/>
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="date" />
+                <YAxis />
+                <Tooltip />
+                <Legend />
+                <Area type="monotone" dataKey="BMI" stroke="#4FC3F7" fillOpacity={1} fill="url(#colorBMI)" />
+              </AreaChart>
+            </ResponsiveContainer>
+          ) : (
+            <p className="text-sm text-gray-500 text-center py-8">
+              No data yet. Save your first metrics from the dashboard to see trends.
+            </p>
+          )}
         </CardContent>
       </Card>
 
@@ -149,18 +204,24 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
           <CardTitle>Health Metrics Comparison</CardTitle>
         </CardHeader>
         <CardContent>
-          <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="date" />
-              <YAxis />
-              <Tooltip />
-              <Legend />
-              <Line type="monotone" dataKey="BMI" stroke="#4FC3F7" strokeWidth={2} />
-              <Line type="monotone" dataKey="BMR" stroke="#A5D6A7" strokeWidth={2} name="BMR (×100)" />
-              <Line type="monotone" dataKey="TEE" stroke="#9C27B0" strokeWidth={2} name="TEE (×100)" />
-            </LineChart>
-          </ResponsiveContainer>
+          {hasData ? (
+            <ResponsiveContainer width="100%" height={300}>
+              <LineChart data={chartData}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="date" />
+                <YAxis />
+                <Tooltip />
+                <Legend />
+                <Line type="monotone" dataKey="BMI" stroke="#4FC3F7" strokeWidth={2} />
+                <Line type="monotone" dataKey="BMR" stroke="#A5D6A7" strokeWidth={2} name="BMR (×100)" />
+                <Line type="monotone" dataKey="TEE" stroke="#9C27B0" strokeWidth={2} name="TEE (×100)" />
+              </LineChart>
+            </ResponsiveContainer>
+          ) : (
+            <p className="text-sm text-gray-500 text-center py-8">
+              Historical comparisons will appear here after you log metrics.
+            </p>
+          )}
         </CardContent>
       </Card>
 
@@ -173,43 +234,49 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>BMI</TableHead>
-                  <TableHead>BMR (kcal)</TableHead>
-                  <TableHead>TEE (kcal)</TableHead>
-                  <TableHead>Activity Level</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredData.map((record) => (
-                  <TableRow key={record.id}>
-                    <TableCell>{record.date}</TableCell>
-                    <TableCell className="font-medium">{record.bmi}</TableCell>
-                    <TableCell>{record.bmr}</TableCell>
-                    <TableCell>{record.tee}</TableCell>
-                    <TableCell>{record.activity}</TableCell>
-                    <TableCell>
-                      <Badge
-                        className={`
-                          ${record.status === 'Normal' ? 'bg-green-500' : 
-                            record.status === 'Overweight' ? 'bg-orange-500' : 
-                            'bg-red-500'} 
-                          text-white border-0
-                        `}
-                      >
-                        {record.status}
-                      </Badge>
-                    </TableCell>
+          {hasData ? (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date</TableHead>
+                    <TableHead>BMI</TableHead>
+                    <TableHead>BMR (kcal)</TableHead>
+                    <TableHead>TEE (kcal)</TableHead>
+                    <TableHead>Activity Level</TableHead>
+                    <TableHead>Status</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+                </TableHeader>
+                <TableBody>
+                  {filteredData.map((record) => (
+                    <TableRow key={record.id}>
+                      <TableCell>{record.date}</TableCell>
+                      <TableCell className="font-medium">{record.bmi}</TableCell>
+                      <TableCell>{record.bmr}</TableCell>
+                      <TableCell>{record.tee}</TableCell>
+                      <TableCell>{record.activity}</TableCell>
+                      <TableCell>
+                        <Badge
+                          className={`
+                            ${record.status === 'Normal' ? 'bg-green-500' : 
+                              record.status === 'Overweight' ? 'bg-orange-500' : 
+                              'bg-red-500'} 
+                            text-white border-0
+                          `}
+                        >
+                          {record.status}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          ) : (
+            <p className="text-sm text-gray-500 text-center py-6">
+              No records yet. Save a calculation from the dashboard to populate your history.
+            </p>
+          )}
         </CardContent>
       </Card>
 
