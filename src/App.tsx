@@ -14,6 +14,7 @@ import {
   Settings,
   LogOut,
 } from "lucide-react";
+import logoImage from "../assets/logo.png";
 import { useAuth } from "./context/AuthContext";
 
 type UserPage = "dashboard" | "history" | "recommendations" | "settings" | "ai-assistant";
@@ -62,9 +63,9 @@ export default function App() {
           <div className="flex items-center justify-between">
             {/* Logo */}
             <div className="flex items-center gap-3">
-              <Heart className="w-7 h-7 text-[#4FC3F7]" />
+              <img src={logoImage} alt="Medisight Logo" className="w-7 h-7" />
               <div>
-                <h2 className="text-xl text-[#4FC3F7]">MediSight</h2>
+                <h2 className="text-xl text-[#4FC3F7]">Medisight</h2>
                 <p className="text-xs text-gray-500">
                   {userRole === "lecturer"
                     ? "Lecturer Portal"
@@ -241,7 +242,7 @@ export default function App() {
       {/* Footer */}
       <footer className="bg-white border-t border-gray-200 mt-12">
         <div className="max-w-7xl mx-auto px-4 md:px-8 py-6 text-center text-sm text-gray-600">
-          <p>© 2025 MediSight - A Web-Based Health and Lifestyle Tracking System</p>
+          <p>© 2025 Medisight - A Web-Based Health and Lifestyle Tracking System</p>
         </div>
       </footer>
     </div>

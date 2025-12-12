@@ -16,7 +16,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "./ui/select";
-import { Heart, Mail, Lock, UserCircle, AlertCircle, CheckCircle } from "lucide-react";
+import { Mail, Lock, UserCircle, AlertCircle, CheckCircle } from "lucide-react";
+import logoImage from "../../assets/logo.png";
 import { Alert, AlertDescription } from "./ui/alert";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
@@ -75,8 +76,8 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
         </div>
         
         <div className="relative z-10 text-center">
-          <Heart className="w-24 h-24 mx-auto mb-6" strokeWidth={1.5} />
-          <h1 className="text-5xl mb-4">MediSight</h1>
+          <img src={logoImage} alt="Medisight Logo" className="w-24 h-24 mx-auto mb-6" />
+          <h1 className="text-5xl mb-4">Medisight</h1>
           <p className="text-xl mb-8 opacity-90">Your Health, Tracked & Analyzed</p>
           <div className="space-y-4 text-left max-w-md mx-auto">
             <div className="flex items-start gap-3">
@@ -109,8 +110,8 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
         <Card className="w-full max-w-md border-0 shadow-xl">
           <CardHeader className="text-center">
             <div className="mx-auto mb-4 lg:hidden">
-              <Heart className="w-16 h-16 text-[#4FC3F7] mx-auto mb-2" />
-              <h2 className="text-3xl text-[#4FC3F7]">MediSight</h2>
+              <img src={logoImage} alt="Medisight Logo" className="w-16 h-16 mx-auto mb-2" />
+              <h2 className="text-3xl text-[#4FC3F7]">Medisight</h2>
             </div>
             <CardTitle className="text-2xl">
               {isRegistering ? "Create Account" : "Welcome Back"}
