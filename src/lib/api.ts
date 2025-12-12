@@ -32,7 +32,7 @@ async function request<T>(
     });
   } catch (error) {
     throw new Error(
-      "Unable to reach the AI service. Please verify your connection and try again.",
+      "Unable to reach the backend service. Please verify your connection and try again.",
     );
   }
 
