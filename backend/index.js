@@ -14,7 +14,7 @@ const allowedOrigins = "https://medisight.vercel.app";
 
 app.use(
   cors({
-    origin: allowedOrigins || "*",
+    origin: "*",
   }),
 );
 app.use(express.json({ limit: "1mb" }));
