@@ -29,5 +29,9 @@ app.use("/api/groups", verifyToken, groupRoutes);
 app.use("/api/recommendations", verifyToken, recommendationRoutes);
 app.use("/api/ai", verifyToken, aiRoutes);
 
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`Ready on port ${PORT}`));
+if (process.env.NODE_ENV !== 'production') {
+  const PORT = process.env.PORT || 5000;
+  app.listen(PORT, () => console.log(`Ready on port ${PORT}`));
+}
+
+export default app;
