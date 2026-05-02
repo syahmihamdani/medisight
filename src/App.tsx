@@ -66,11 +66,11 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-4 md:px-8 py-4">
           <div className="flex items-center justify-between">
             {/* Logo */}
-            <div className="flex items-center gap-3">
-              <HeartPulse className="w-8 h-8 text-[#4FC3F7]" />
+            <div className="flex items-center gap-2 md:gap-3 shrink-0">
+              <HeartPulse className="w-6 h-6 md:w-8 md:h-8 text-[#4FC3F7]" />
               <div>
-                <h2 className="text-xl text-[#4FC3F7]">Medisight</h2>
-                <p className="text-xs text-gray-500">
+                <h2 className="text-lg md:text-xl font-bold text-[#4FC3F7] leading-tight">Medisight</h2>
+                <p className="text-[10px] md:text-xs text-gray-500">
                   {userRole === "lecturer"
                     ? "Lecturer Portal"
                     : "User Portal"}
@@ -209,10 +209,10 @@ export default function App() {
                 logout();
                 setCurrentPage("dashboard");
               }}
-              className="text-gray-600 hover:text-red-600 hover:border-red-600"
+              className="text-gray-600 hover:text-red-600 hover:border-red-600 px-3 sm:px-4"
             >
-              <LogOut className="w-4 h-4 mr-2" />
-              Logout
+              <LogOut className="w-4 h-4 sm:mr-2" />
+              <span className="hidden sm:inline">Logout</span>
             </Button>
           </div>
 
@@ -357,10 +357,42 @@ export default function App() {
               <HealthAIAssistant onNavigate={handleNavigate} />
             )}
             {currentPage === "settings" && (
-              <div className="p-8 text-center">
-                <Settings className="w-16 h-16 mx-auto text-gray-400 mb-4" />
-                <h2>Settings</h2>
-                <p className="text-gray-600 mt-2">Settings page coming soon...</p>
+              <div className="max-w-2xl mx-auto p-4 md:p-8">
+                <Card className="shadow-lg border-0 bg-white">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Settings className="w-5 h-5 text-[#4FC3F7]" />
+                      Account Settings
+                    </CardTitle>
+                    <CardDescription>
+                      Manage your profile information and account preferences
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div className="space-y-1">
+                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Full Name</p>
+                        <p className="text-lg font-semibold text-gray-900">{user.name}</p>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Email Address</p>
+                        <p className="text-lg font-semibold text-gray-900">{user.email}</p>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Account Role</p>
+                        <Badge variant="outline" className="capitalize">
+                          {user.role}
+                        </Badge>
+                      </div>
+                    </div>
+                    
+                    <div className="pt-6 border-t border-gray-100">
+                      <p className="text-sm text-gray-500">
+                        Additional settings like password changes and notification preferences will be available in the next update.
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
               </div>
             )}
           </div>
