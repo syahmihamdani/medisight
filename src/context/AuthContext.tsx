@@ -37,19 +37,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        setUser(parsed.user);
-        setToken(parsed.token);
-      }
-    } catch (error) {
-      console.warn("Failed to load auth state", error);
-    } finally {
-      setLoading(false);
-    }
+  const logout = useCallback(() => {
+    setUser(null);
+    setToken(null);
+    localStorage.removeItem(STORAGE_KEY);
   }, []);
 
   const login = useCallback((payload: AuthPayload) => {
@@ -58,11 +49,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   }, []);
 
-  const logout = useCallback(() => {
-    setUser(null);
-    setToken(null);
-    localStorage.removeItem(STORAGE_KEY);
-  }, []);
+  useEffect(() => {
+    const initAuth = async () => {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          setToken(parsed.token);
+          setUser(parsed.user);
+          
+          // Verify token is still valid with backend
+          try {
+            const response = await api.getProfile(parsed.token);
+            setUser(response.user);
+          } catch (err) {
+            if (err instanceof Error && err.message.includes("Session expired")) {
+              logout();
+            }
+          }
+        }
+      } catch (error) {
+        console.warn("Failed to load auth state", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    initAuth();
+  }, [logout]);
 
   const refreshProfile = useCallback(async () => {
     if (!token) return;

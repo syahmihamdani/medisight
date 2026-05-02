@@ -8,7 +8,7 @@ import {
   deleteUser,
 } from "../models/userModel.js";
 
-const JWT_SECRET = process.env.JWT_SECRET || "devsecret";
+import { JWT_SECRET } from "../config/env.js";
 
 // REGISTER (sign up)
 export async function handleRegister(req, res) {

@@ -27,8 +27,9 @@ function calculateBmr({ gender, weightKg, heightCm, age }) {
 }
 
 function calculateTee({ bmr, activityLevel, activityCalories }) {
+  const baseTee = bmr * 1.2; // Sedentary baseline
   if (activityCalories && activityCalories > 0) {
-    return bmr + activityCalories;
+    return baseTee + activityCalories;
   }
   const multiplier =
     activityMultipliers[activityLevel] ?? activityMultipliers.moderate;

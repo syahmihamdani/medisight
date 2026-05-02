@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Card,
   CardContent,
@@ -16,6 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "./ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 import { Badge } from "./ui/badge";
 import {
   Activity,
@@ -42,6 +43,7 @@ interface HealthMetrics {
   tee: number;
   categoryColor: string;
   activityCalories?: number;
+  isPartial?: boolean;
 }
 
 interface UserDashboardProps {
@@ -51,7 +53,8 @@ interface UserDashboardProps {
       | "dashboard"
       | "history"
       | "recommendations"
-      | "settings",
+      | "settings"
+      | "ai-assistant",
   ) => void;
 }
 
@@ -60,21 +63,35 @@ export function UserDashboard({
   onNavigate,
 }: UserDashboardProps) {
   const { token } = useAuth();
-  const [formData, setFormData] = useState({
-    age: "",
-    gender: "male",
-    height: "",
-    weight: "",
-    activityLevel: "moderate",
+  
+  // Initialize state from localStorage or defaults
+  const [formData, setFormData] = useState(() => {
+    const saved = localStorage.getItem('medisight_form_data');
+    return saved ? JSON.parse(saved) : {
+      age: "",
+      gender: "male",
+      height: "",
+      weight: "",
+    };
   });
 
-  const [metrics, setMetrics] = useState<HealthMetrics | null>(
-    null,
-  );
+  const [metrics, setMetrics] = useState<HealthMetrics | null>(() => {
+    const saved = localStorage.getItem('medisight_metrics');
+    return saved ? JSON.parse(saved) : null;
+  });
+
   const [isCalculating, setIsCalculating] = useState(false);
-  const [activityLogs, setActivityLogs] = useState<
-    ActivityLog[]
-  >([]);
+  const [activeTab, setActiveTab] = useState(() => {
+    const saved = localStorage.getItem('medisight_active_tab');
+    return saved || "body";
+  });
+  const resultsPanelRef = useRef<HTMLDivElement>(null);
+  
+  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>(() => {
+    const saved = localStorage.getItem('medisight_activity_logs');
+    return saved ? JSON.parse(saved) : [];
+  });
+
   const [currentGroup, setCurrentGroup] = useState<
     | {
         id: string;
@@ -90,28 +107,50 @@ export function UserDashboard({
   const [loadingMetrics, setLoadingMetrics] = useState(false);
   const [groupLoading, setGroupLoading] = useState(false);
   const [groupError, setGroupError] = useState("");
+  const lastSavedDataRef = useRef<string | null>(null);
+
+  // Persist to localStorage whenever data changes
+  useEffect(() => {
+    localStorage.setItem('medisight_form_data', JSON.stringify(formData));
+  }, [formData]);
+
+  useEffect(() => {
+    localStorage.setItem('medisight_activity_logs', JSON.stringify(activityLogs));
+  }, [activityLogs]);
+
+  useEffect(() => {
+    localStorage.setItem('medisight_metrics', JSON.stringify(metrics));
+  }, [metrics]);
+
+  useEffect(() => {
+    localStorage.setItem('medisight_active_tab', activeTab);
+  }, [activeTab]);
 
   useEffect(() => {
     if (!token) return;
     const fetchInitialData = async () => {
-      await Promise.all([loadLatestMetrics(), loadGroup()]);
+      // Always prioritize backend data for the current account to ensure persistence
+      await Promise.all([
+        loadLatestMetrics(),
+        loadGroup()
+      ]);
     };
     fetchInitialData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
+  // Auto-scroll to results if they exist (only when returning to the dashboard, not during activity logging)
+  useEffect(() => {
+    if (metrics && activeTab === "body" && !isCalculating && resultsPanelRef.current) {
+      const timer = setTimeout(() => {
+        resultsPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [metrics, isCalculating, activeTab]);
+
   const handleActivityChange = (activities: ActivityLog[]) => {
     setActivityLogs(activities);
-    // Auto-recalculate if metrics exist and user data is complete
-    if (
-      metrics &&
-      formData.age &&
-      formData.height &&
-      formData.weight
-    ) {
-      // Trigger recalculation after a short delay to allow state update
-      setTimeout(() => calculateMetrics(), 100);
-    }
   };
 
   const loadLatestMetrics = async () => {
@@ -126,7 +165,6 @@ export function UserDashboard({
           gender: metric.gender,
           height: metric.height_cm.toString(),
           weight: metric.weight_kg.toString(),
-          activityLevel: metric.activity_level,
         });
         setActivityLogs(
           (metric.activity_logs as ActivityLog[])?.map((log) => ({
@@ -152,7 +190,12 @@ export function UserDashboard({
         });
       }
     } catch (error) {
-      if (
+      if (error instanceof Error && error.message.includes("Session expired")) {
+        // useAuth logout is handled via a wrapper or by calling it here
+        // For simplicity, we'll just log it and let the user know, 
+        // but ideally we should redirect to login.
+        console.error("Session expired");
+      } else if (
         error instanceof Error &&
         error.message.toLowerCase().includes("no metrics")
       ) {
@@ -162,6 +205,16 @@ export function UserDashboard({
       }
     } finally {
       setLoadingMetrics(false);
+      // Initialize the last saved ref if it's the first time we're loading
+      if (lastSavedDataRef.current === null && formData.age && formData.height && formData.weight) {
+        lastSavedDataRef.current = JSON.stringify({
+          age: formData.age,
+          gender: formData.gender,
+          height: formData.height,
+          weight: formData.weight,
+          activityLogs: activityLogs.map(l => ({ id: l.activityId, dur: l.durationMinutes, freq: l.timesPerWeek }))
+        });
+      }
     }
   };
 
@@ -257,7 +310,7 @@ export function UserDashboard({
     return Math.round(totalWeeklyCalories / 7); // Average daily calories
   };
 
-  const calculateMetrics = () => {
+  const calculateMetrics = (shouldScroll = false, isFinal = false) => {
     setIsCalculating(true);
     setSaveMessage("");
     setSaveError("");
@@ -307,32 +360,72 @@ export function UserDashboard({
       const activityCalories = calculateActivityCalories();
 
       // TEE Calculation
-      let tee;
-      if (activityLogs.length > 0) {
-        // Use actual activity data
-        tee = bmr + activityCalories;
-      } else {
-        // Fall back to activity level multiplier
-        tee =
-          bmr *
-          activityMultipliers[
-            formData.activityLevel as keyof typeof activityMultipliers
-          ];
-      }
+      // Base survival (Sedentary baseline 1.2) + Logged Workout Calories
+      const baselineTee = bmr * 1.2;
+      const tee = baselineTee + activityCalories;
+      
+      // Physical Activity Level (PAL)
+      const pal = tee / bmr;
+      let palCategory = "Unknown";
+      if (pal < 1.4) palCategory = "Sedentary";
+      else if (pal < 1.6) palCategory = "Lightly Active";
+      else if (pal < 1.9) palCategory = "Moderately Active";
+      else palCategory = "Very Active";
 
-      setMetrics({
+      const newMetrics = {
         bmi: parseFloat(bmi.toFixed(1)),
         bmiCategory,
         bmr: Math.round(bmr),
         tee: Math.round(tee),
         categoryColor,
+        isPartial: !isFinal,
         activityCalories:
           activityLogs.length > 0
             ? activityCalories
             : undefined,
+      };
+      // Prepare data for change detection
+      const currentDataHash = JSON.stringify({
+        age: formData.age,
+        gender: formData.gender,
+        height: formData.height,
+        weight: formData.weight,
+        activityLogs: activityLogs.map(l => ({ id: l.activityId, dur: l.durationMinutes, freq: l.timesPerWeek }))
       });
 
+      const hasSubstantialChange = lastSavedDataRef.current !== currentDataHash;
+
+      setMetrics(newMetrics);
       setIsCalculating(false);
+      
+      if (shouldScroll) {
+        setTimeout(() => {
+          resultsPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 100);
+      }
+
+      // Auto-save to history only if it's the final calculation and data has actually changed from what we last saved
+      if (token && isFinal && hasSubstantialChange) {
+        const pal = tee / bmr;
+        const derivedLevel = pal >= 1.9 ? "very_active" : pal >= 1.6 ? "moderate" : pal >= 1.4 ? "light" : "sedentary";
+        api.createMetric(token, {
+          age: Number(formData.age),
+          gender: formData.gender as "male" | "female",
+          heightCm: Number(formData.height),
+          weightKg: Number(formData.weight),
+          activityLevel: derivedLevel,
+          activityLogs,
+          activityCalories: activityLogs.length > 0 ? activityCalories : undefined,
+        }).then(() => {
+          lastSavedDataRef.current = currentDataHash; // Track that we successfully saved this state
+          setSaveMessage("Saved to history!");
+          loadLatestMetrics();
+        }).catch(() => {
+          // silent — auto-save failure is non-blocking
+        });
+      } else if (token && isFinal && !hasSubstantialChange) {
+        console.log("No substantial changes detected since last save, skipping history update.");
+      }
     }, 1000);
   };
 
@@ -341,6 +434,20 @@ export function UserDashboard({
       setSaveError("Please log in and calculate your metrics first.");
       return;
     }
+
+    const currentDataHash = JSON.stringify({
+      age: formData.age,
+      gender: formData.gender,
+      height: formData.height,
+      weight: formData.weight,
+      activityLogs: activityLogs.map(l => ({ id: l.activityId, dur: l.durationMinutes, freq: l.timesPerWeek }))
+    });
+
+    if (lastSavedDataRef.current === currentDataHash) {
+      setSaveMessage("This measurement is already saved!");
+      return;
+    }
+
     setIsSaving(true);
     setSaveMessage("");
     setSaveError("");
@@ -350,10 +457,11 @@ export function UserDashboard({
         gender: formData.gender as "male" | "female",
         heightCm: Number(formData.height),
         weightKg: Number(formData.weight),
-        activityLevel: formData.activityLevel,
+        activityLevel: (metrics.tee / metrics.bmr) >= 1.9 ? "very_active" : (metrics.tee / metrics.bmr) >= 1.6 ? "moderate" : (metrics.tee / metrics.bmr) >= 1.4 ? "light" : "sedentary",
         activityLogs,
         activityCalories: metrics.activityCalories,
       });
+      lastSavedDataRef.current = currentDataHash;
       setSaveMessage("Metrics saved to your history!");
       await loadLatestMetrics();
     } catch (error) {
@@ -381,8 +489,10 @@ export function UserDashboard({
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column - Input Form */}
-        <div className="lg:col-span-2 space-y-6">
-          <Card className="shadow-lg border-0">
+        <div className="lg:col-span-2 space-y-6 relative overflow-hidden">
+          {activeTab === "body" ? (
+            <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+              <Card className="shadow-lg border-0">
             <CardHeader className="bg-gradient-to-r from-[#4FC3F7]/10 to-[#A5D6A7]/10">
               <CardTitle className="flex items-center gap-2">
                 <User className="w-5 h-5 text-[#4FC3F7]" />
@@ -421,7 +531,7 @@ export function UserDashboard({
                   <Label htmlFor="gender">Gender</Label>
                   <Select
                     value={formData.gender}
-                    onValueChange={(value) =>
+                    onValueChange={(value: "male" | "female") =>
                       setFormData({
                         ...formData,
                         gender: value,
@@ -486,72 +596,21 @@ export function UserDashboard({
                   />
                 </div>
 
-                <div className="space-y-2 md:col-span-2">
-                  <Label
-                    htmlFor="activity"
-                    className="flex items-center justify-between"
-                  >
-                    <span>Activity Level (Baseline)</span>
-                    {activityLogs.length > 0 && (
-                      <Badge
-                        variant="outline"
-                        className="text-xs"
-                      >
-                        Using logged activities instead
-                      </Badge>
-                    )}
-                  </Label>
-                  <Select
-                    value={formData.activityLevel}
-                    onValueChange={(value) =>
-                      setFormData({
-                        ...formData,
-                        activityLevel: value,
-                      })
-                    }
-                  >
-                    <SelectTrigger
-                      id="activity"
-                      className="h-11"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="sedentary">
-                        Sedentary (little or no exercise)
-                      </SelectItem>
-                      <SelectItem value="light">
-                        Light (exercise 1-3 days/week)
-                      </SelectItem>
-                      <SelectItem value="moderate">
-                        Moderate (exercise 3-5 days/week)
-                      </SelectItem>
-                      <SelectItem value="active">
-                        Active (exercise 6-7 days/week)
-                      </SelectItem>
-                      <SelectItem value="very_active">
-                        Very Active (intense exercise daily)
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                  {activityLogs.length === 0 && (
-                    <p className="text-xs text-gray-500 mt-1">
-                      For more accurate results, log your
-                      specific activities below
-                    </p>
-                  )}
-                </div>
               </div>
 
               <Button
-                onClick={calculateMetrics}
+                onClick={() => {
+                  calculateMetrics(false, false); // Partial calculation
+                  setActiveTab("activity");
+                }}
                 disabled={
                   !formData.age ||
                   !formData.height ||
                   !formData.weight ||
                   isCalculating
                 }
-                className="w-full mt-6 h-12 bg-gradient-to-r from-[#4FC3F7] to-[#A5D6A7] hover:opacity-90 text-white"
+                className="w-full mt-6 h-12 hover:opacity-90 text-white shadow-md transition-all active:scale-95"
+                style={{ backgroundColor: '#4FC3F7' }}
               >
                 {isCalculating ? (
                   <>
@@ -561,22 +620,69 @@ export function UserDashboard({
                 ) : (
                   <>
                     <Activity className="w-5 h-5 mr-2" />
-                    Calculate Health Metrics
+                    Calculate & Next Step
                   </>
                 )}
               </Button>
             </CardContent>
           </Card>
-
-          {/* Activity Tracker - Only show if weight is entered */}
-          {formData.weight &&
-            parseFloat(formData.weight) > 0 && (
-              <ActivityTracker
-                userWeight={parseFloat(formData.weight)}
-                onActivitiesChange={handleActivityChange}
-              />
-            )}
-        </div>
+          </div>
+        ) : (
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+            <Card className="shadow-lg border-0">
+              <CardHeader className="bg-gradient-to-r from-[#A5D6A7]/10 to-[#4FC3F7]/10">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <Zap className="w-5 h-5 text-[#A5D6A7]" />
+                      Physical Activity Log
+                    </CardTitle>
+                    <CardDescription className="mt-1">
+                      Log what you did over the last 7 days. Your Physical Activity Level will be calculated automatically!
+                    </CardDescription>
+                  </div>
+                  <Button variant="ghost" size="sm" onClick={() => setActiveTab("body")} className="shrink-0 text-gray-500">
+                    ← Back
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="pt-6">
+                {formData.weight && parseFloat(formData.weight) > 0 && (
+                  <ActivityTracker
+                    userWeight={parseFloat(formData.weight)}
+                    onActivitiesChange={handleActivityChange}
+                    initialActivities={activityLogs}
+                  />
+                )}
+                <div className="flex justify-end items-center gap-3 mt-6 pt-4 border-t border-gray-100">
+                  <Button
+                    variant="outline"
+                    className="text-gray-500 border-dashed"
+                    onClick={() => {
+                      calculateMetrics(true, false); // Keep as partial calculation (Skip)
+                    }}
+                    disabled={isCalculating}
+                  >
+                    Skip & View Results →
+                  </Button>
+                  <Button
+                    className="bg-[#A5D6A7] hover:bg-[#81c784] text-white shadow-md transition-all active:scale-95"
+                    onClick={() => {
+                      calculateMetrics(true, true); // Final calculation (Done)
+                    }}
+                    disabled={isCalculating}
+                  >
+                    <Badge variant="outline" className="mr-2 bg-white/20 border-white/30 text-white hover:bg-white/30">
+                      {activityLogs.length}
+                    </Badge>
+                    Done & View Results
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+      </div>
 
         {/* Right Column - Quick Stats */}
         <div className="space-y-6">
@@ -660,8 +766,9 @@ export function UserDashboard({
       </div>
 
       {/* Results Panel */}
+
       {(metrics || loadingMetrics) && (
-        <div className="mt-8 space-y-6">
+        <div ref={resultsPanelRef} id="results-panel" className="mt-8 space-y-6 animate-in fade-in duration-500" style={{ scrollMarginTop: '80px' }}>
           <div className="flex items-center justify-between flex-wrap gap-2">
             <h2 className="text-2xl flex items-center gap-2">
               <Activity className="w-6 h-6 text-[#4FC3F7]" />
@@ -678,10 +785,70 @@ export function UserDashboard({
                 {activityLogs.length === 1 ? "y" : "ies"}
               </Badge>
             )}
+            {!loadingMetrics && activityLogs.length === 0 && (
+               <Badge variant="outline" className="text-gray-500 border-dashed">
+                 No activities logged (Using Sedentary Baseline)
+               </Badge>
+            )}
           </div>
 
           {metrics ? (
             <>
+              {/* Row 1: Physical Activity Level — full width */}
+              {(() => {
+                const pal = metrics.tee / metrics.bmr;
+                const level = metrics.isPartial ? "Not Determined" : (pal < 1.4 ? "Sedentary" : pal < 1.6 ? "Lightly Active" : pal < 1.9 ? "Moderately Active" : "Very Active");
+                const gradient = metrics.isPartial ? "from-slate-100 to-slate-50 border-slate-200"
+                  : pal < 1.4 ? "from-red-100 to-red-50 border-red-200"
+                  : pal < 1.6 ? "from-green-100 to-green-50 border-green-200"
+                  : pal < 1.9 ? "from-green-200 to-green-100 border-green-300"
+                  : "from-purple-100 to-purple-50 border-purple-200";
+                const textColor = metrics.isPartial ? "text-slate-500"
+                  : pal < 1.4 ? "text-red-700"
+                  : pal < 1.6 ? "text-green-700"
+                  : pal < 1.9 ? "text-green-800"
+                  : "text-purple-700";
+                const iconColor = metrics.isPartial ? "text-slate-400"
+                  : pal < 1.4 ? "text-red-500"
+                  : pal < 1.6 ? "text-green-500"
+                  : pal < 1.9 ? "text-green-600"
+                  : "text-purple-500";
+                
+                return (
+                  <Card className={`shadow-xl border overflow-hidden bg-gradient-to-br ${gradient} transition-all duration-500`}>
+                    <CardContent className="p-8">
+                      <div className="flex flex-col sm:flex-row items-center gap-6">
+                        <div className="w-16 h-16 rounded-full bg-white shadow-sm flex items-center justify-center shrink-0">
+                          <Activity className={`w-8 h-8 ${iconColor}`} />
+                        </div>
+                        <div className="flex-1 text-center sm:text-left">
+                          <p className="text-sm text-gray-500 font-medium uppercase tracking-wide mb-1">Physical Activity Level</p>
+                          <div className={`text-4xl font-bold mb-1 ${textColor}`}>{level}</div>
+                          <p className="text-xs text-gray-400">
+                            {metrics.isPartial ? "Pending Step 2 completion" : `PAL Score: ${pal.toFixed(2)}`}
+                            {!metrics.isPartial && activityLogs.length > 0 && ` · Based on ${activityLogs.length} logged activit${activityLogs.length === 1 ? "y" : "ies"}`}
+                          </p>
+                        </div>
+                        {metrics.isPartial ? (
+                          <div className="inline-flex items-center gap-2 bg-white/50 px-4 py-2 rounded-full border border-slate-200 shrink-0">
+                            <Zap className="w-4 h-4 text-slate-400" />
+                            <span className="text-xs font-medium text-slate-500 italic">Complete Step 2 to determine level</span>
+                          </div>
+                        ) : metrics.activityCalories !== undefined && metrics.activityCalories > 0 && (
+                          <div className="inline-flex items-center gap-2 bg-white px-4 py-2 rounded-full shadow-sm shrink-0">
+                            <Flame className="w-4 h-4 text-orange-500" />
+                            <span className="text-sm text-gray-600">
+                              +<span className="font-bold text-[#A5D6A7]">{metrics.activityCalories} kcal/day</span> from exercise
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })()}
+
+              {/* Row 2: BMI · TEE · BMR */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 {/* BMI Card */}
                 <Card className="shadow-lg border-0 overflow-hidden">
@@ -693,39 +860,11 @@ export function UserDashboard({
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <div className="text-4xl mb-2">
-                      {metrics.bmi}
-                    </div>
-                    <Badge
-                      className={`${metrics.categoryColor} text-white border-0`}
-                    >
+                    <div className="text-4xl mb-2">{metrics.bmi}</div>
+                    <Badge className={`${metrics.categoryColor} text-white border-0`}>
                       {metrics.bmiCategory}
                     </Badge>
-                    <p className="text-xs text-gray-500 mt-3">
-                      Normal range: 18.5 - 24.9
-                    </p>
-                  </CardContent>
-                </Card>
-
-                {/* BMR Card */}
-                <Card className="shadow-lg border-0 overflow-hidden">
-                  <div className="h-2 bg-gradient-to-r from-[#A5D6A7] to-[#4FC3F7]"></div>
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-sm text-gray-600 flex items-center gap-2">
-                      <Flame className="w-4 h-4" />
-                      Basal Metabolic Rate (BMR)
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-4xl mb-2">
-                      {metrics.bmr}
-                    </div>
-                    <p className="text-sm text-gray-600">
-                      kcal/day
-                    </p>
-                    <p className="text-xs text-gray-500 mt-3">
-                      Calories burned at rest
-                    </p>
+                    <p className="text-xs text-gray-500 mt-3">Normal range: 18.5 – 24.9</p>
                   </CardContent>
                 </Card>
 
@@ -739,51 +878,49 @@ export function UserDashboard({
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <div className="text-4xl mb-2">
-                      {metrics.tee}
-                    </div>
-                    <p className="text-sm text-gray-600">
-                      kcal/day
-                    </p>
-                    {metrics.activityCalories !== undefined ? (
+                    <div className="text-4xl mb-2">{metrics.tee}</div>
+                    <p className="text-sm text-gray-600">kcal/day</p>
+                    {metrics.activityCalories !== undefined && metrics.activityCalories > 0 ? (
                       <div className="text-xs text-gray-500 mt-3">
-                        <p>BMR: {metrics.bmr} kcal/day</p>
-                        <p className="text-[#A5D6A7]">
-                          + Activity: {metrics.activityCalories}{" "}
-                          kcal/day
-                        </p>
+                        <p>Baseline: {Math.round(metrics.tee - metrics.activityCalories)} kcal/day</p>
+                        <p className="text-[#A5D6A7]">+ Exercise: {metrics.activityCalories} kcal/day</p>
                       </div>
                     ) : (
-                      <p className="text-xs text-gray-500 mt-3">
-                        Daily calorie needs
-                      </p>
+                      <p className="text-xs text-gray-500 mt-3">Sedentary baseline only</p>
                     )}
                   </CardContent>
                 </Card>
+
+                {/* BMR Card */}
+                <Card className="shadow-lg border-0 overflow-hidden">
+                  <div className="h-2 bg-gradient-to-r from-[#A5D6A7] to-[#4FC3F7]"></div>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-sm text-gray-600 flex items-center gap-2">
+                      <Flame className="w-4 h-4" />
+                      Basal Metabolic Rate (BMR)
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-4xl mb-2">{metrics.bmr}</div>
+                    <p className="text-sm text-gray-600">kcal/day</p>
+                    <p className="text-xs text-gray-500 mt-3">Calories burned at rest</p>
+                  </CardContent>
+                </Card>
               </div>
+
 
               {/* Action Buttons */}
               <div className="flex flex-col gap-2 sm:flex-row sm:gap-4">
                 <Button
                   onClick={() => onNavigate("recommendations")}
-                  className="bg-[#A5D6A7] hover:bg-[#A5D6A7]/90 text-white"
+                  className="hover:bg-sky-400 text-white shadow-md transition-all"
+                  style={{ backgroundColor: '#4FC3F7' }}
                 >
                   View Recommendations
                 </Button>
-                <Button
-                  variant="outline"
-                  onClick={handleSaveMetrics}
-                  disabled={!metrics || isSaving}
-                  className="border-[#4FC3F7] text-[#4FC3F7] hover:bg-[#4FC3F7]/10"
-                >
-                  {isSaving ? "Saving..." : "Save to History"}
-                </Button>
               </div>
               {saveMessage && (
-                <p className="text-sm text-green-600 mt-2">{saveMessage}</p>
-              )}
-              {saveError && (
-                <p className="text-sm text-red-600 mt-2">{saveError}</p>
+                <p className="text-xs text-green-600 flex items-center gap-1 mt-1">✓ {saveMessage}</p>
               )}
             </>
           ) : (

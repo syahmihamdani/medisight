@@ -16,8 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "./ui/select";
-import { Mail, Lock, UserCircle, AlertCircle, CheckCircle } from "lucide-react";
-import logoImage from "../../assets/logo.png";
+import { Mail, Lock, UserCircle, AlertCircle, CheckCircle, HeartPulse } from "lucide-react";
 import { Alert, AlertDescription } from "./ui/alert";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
@@ -76,7 +75,7 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
         </div>
         
         <div className="relative z-10 text-center">
-          <img src={logoImage} alt="Medisight Logo" className="w-24 h-24 mx-auto mb-6" />
+          <HeartPulse className="w-24 h-24 mx-auto mb-6 text-white" />
           <h1 className="text-5xl mb-4">Medisight</h1>
           <p className="text-xl mb-8 opacity-90">Your Health, Tracked & Analyzed</p>
           <div className="space-y-4 text-left max-w-md mx-auto">
@@ -110,7 +109,7 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
         <Card className="w-full max-w-md border-0 shadow-xl">
           <CardHeader className="text-center">
             <div className="mx-auto mb-4 lg:hidden">
-              <img src={logoImage} alt="Medisight Logo" className="w-16 h-16 mx-auto mb-2" />
+              <HeartPulse className="w-16 h-16 mx-auto mb-2 text-[#4FC3F7]" />
               <h2 className="text-3xl text-[#4FC3F7]">Medisight</h2>
             </div>
             <CardTitle className="text-2xl">

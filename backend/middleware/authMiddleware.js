@@ -1,5 +1,5 @@
 import jwt from "jsonwebtoken";
-const JWT_SECRET = process.env.JWT_SECRET || "devsecret";
+import { JWT_SECRET } from "../config/env.js";
 
 export function verifyToken(req, res, next) {
   const authHeader = req.headers.authorization;

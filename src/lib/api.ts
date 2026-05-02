@@ -1,4 +1,6 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000";
+const API_BASE_URL = (import.meta as any).env.VITE_API_BASE_URL || "http://localhost:5000";
+// Log the API base URL to help debug token issues
+console.log("Using API Base URL:", API_BASE_URL);
 
 interface RequestOptions {
   method?: string;
@@ -20,6 +22,7 @@ async function request<T>(
   };
   if (token) {
     headers.Authorization = `Bearer ${token}`;
+    console.log(`Sending request to ${path} with token length: ${token.length}`);
   }
 
   let response: Response;
@@ -44,6 +47,10 @@ async function request<T>(
   }
 
   if (!response.ok) {
+    console.error(`Request to ${path} failed:`, data);
+    if (response.status === 401 || response.status === 403) {
+      throw new Error("Session expired. Please log in again.");
+    }
     const message =
       data?.message ||
       data?.error ||
@@ -99,6 +106,7 @@ export const api = {
     request<RecommendationResponse>("/api/recommendations", {
       method: "POST",
       token,
+      body: {}, // Sending empty body instead of undefined
     }),
   joinGroup: (token: string, joinCode: string) =>
     request<{ group: GroupResponse }>("/api/groups/join", {

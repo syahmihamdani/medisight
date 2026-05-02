@@ -13,19 +13,23 @@ import {
   Lightbulb,
   Settings,
   LogOut,
+  Users,
+  HeartPulse,
 } from "lucide-react";
-import logoImage from "../assets/logo.png";
 import { useAuth } from "./context/AuthContext";
 
 type UserPage = "dashboard" | "history" | "recommendations" | "settings" | "ai-assistant";
+type LecturerPage = "overview" | "students" | "groups" | "ai-analysis";
 
 export default function App() {
   const [currentPage, setCurrentPage] = useState<UserPage>("dashboard");
+  const [lecturerPage, setLecturerPage] = useState<LecturerPage>("overview");
   const { user, logout, loading } = useAuth();
 
   useEffect(() => {
     if (!user) {
       setCurrentPage("dashboard");
+      setLecturerPage("overview");
     }
   }, [user]);
 
@@ -63,7 +67,7 @@ export default function App() {
           <div className="flex items-center justify-between">
             {/* Logo */}
             <div className="flex items-center gap-3">
-              <img src={logoImage} alt="Medisight Logo" className="w-7 h-7" />
+              <HeartPulse className="w-8 h-8 text-[#4FC3F7]" />
               <div>
                 <h2 className="text-xl text-[#4FC3F7]">Medisight</h2>
                 <p className="text-xs text-gray-500">
@@ -79,38 +83,28 @@ export default function App() {
               <nav className="hidden md:flex items-center gap-2">
                 <Button
                   variant={currentPage === "dashboard" ? "default" : "ghost"}
-                  onClick={() => handleNavigate("dashboard")}
-                  className={
+                  onClick={() => setCurrentPage("dashboard")}
+                  className={`transition-all duration-200 ${
                     currentPage === "dashboard"
-                      ? "bg-[#4FC3F7] text-white"
-                      : "text-gray-600"
-                  }
+                      ? "text-white shadow-md hover:opacity-90"
+                      : "text-gray-600 hover:bg-gray-100"
+                  }`}
+                  style={currentPage === "dashboard" ? { backgroundColor: '#4FC3F7' } : {}}
                 >
                   <Home className="w-4 h-4 mr-2" />
                   Dashboard
                 </Button>
                 <Button
-                  variant={currentPage === "history" ? "default" : "ghost"}
-                  onClick={() => handleNavigate("history")}
-                  className={
-                    currentPage === "history"
-                      ? "bg-[#4FC3F7] text-white"
-                      : "text-gray-600"
-                  }
-                >
-                  <TrendingUp className="w-4 h-4 mr-2" />
-                  My History
-                </Button>
-                <Button
                   variant={
                     currentPage === "recommendations" ? "default" : "ghost"
                   }
-                  onClick={() => handleNavigate("recommendations")}
-                  className={
+                  onClick={() => setCurrentPage("recommendations")}
+                  className={`transition-all duration-200 ${
                     currentPage === "recommendations"
-                      ? "bg-[#4FC3F7] text-white"
-                      : "text-gray-600"
-                  }
+                      ? "text-white shadow-md hover:opacity-90"
+                      : "text-gray-600 hover:bg-gray-100"
+                  }`}
+                  style={currentPage === "recommendations" ? { backgroundColor: '#4FC3F7' } : {}}
                 >
                   <Lightbulb className="w-4 h-4 mr-2" />
                   Recommendations
@@ -119,15 +113,87 @@ export default function App() {
                   variant={
                     currentPage === "ai-assistant" ? "default" : "ghost"
                   }
-                  onClick={() => handleNavigate("ai-assistant")}
-                  className={
+                  onClick={() => setCurrentPage("ai-assistant")}
+                  className={`transition-all duration-200 ${
                     currentPage === "ai-assistant"
-                      ? "bg-[#4FC3F7] text-white"
-                      : "text-gray-600"
-                  }
+                      ? "text-white shadow-md hover:opacity-90"
+                      : "text-gray-600 hover:bg-gray-100"
+                  }`}
+                  style={currentPage === "ai-assistant" ? { backgroundColor: '#4FC3F7' } : {}}
                 >
                   <Heart className="w-4 h-4 mr-2" />
                   AI Assistant
+                </Button>
+                <Button
+                  variant={currentPage === "history" ? "default" : "ghost"}
+                  onClick={() => setCurrentPage("history")}
+                  className={`transition-all duration-200 ${
+                    currentPage === "history"
+                      ? "text-white shadow-md hover:opacity-90"
+                      : "text-gray-600 hover:bg-gray-100"
+                  }`}
+                  style={currentPage === "history" ? { backgroundColor: '#4FC3F7' } : {}}
+                >
+                  <TrendingUp className="w-4 h-4 mr-2" />
+                  My History
+                </Button>
+              </nav>
+            )}
+
+            {/* Navigation for Lecturers */}
+            {userRole === "lecturer" && (
+              <nav className="hidden md:flex items-center gap-2">
+                <Button
+                  variant={lecturerPage === "overview" ? "default" : "ghost"}
+                  onClick={() => setLecturerPage("overview")}
+                  className={`transition-all duration-200 ${
+                    lecturerPage === "overview"
+                      ? "text-white shadow-md hover:opacity-90"
+                      : "text-gray-600 hover:bg-gray-100"
+                  }`}
+                  style={lecturerPage === "overview" ? { backgroundColor: '#4FC3F7' } : {}}
+                >
+                  <Home className="w-4 h-4 mr-2" />
+                  Overview
+                </Button>
+                <Button
+                  variant={lecturerPage === "students" ? "default" : "ghost"}
+                  onClick={() => setLecturerPage("students")}
+                  className={`transition-all duration-200 ${
+                    lecturerPage === "students"
+                      ? "text-white shadow-md hover:opacity-90"
+                      : "text-gray-600 hover:bg-gray-100"
+                  }`}
+                  style={lecturerPage === "students" ? { backgroundColor: '#4FC3F7' } : {}}
+                >
+                  <TrendingUp className="w-4 h-4 mr-2" />
+                  Students
+                </Button>
+                <Button
+                  variant={lecturerPage === "groups" ? "default" : "ghost"}
+                  onClick={() => setLecturerPage("groups")}
+                  className={`transition-all duration-200 ${
+                    lecturerPage === "groups"
+                      ? "text-white shadow-md hover:opacity-90"
+                      : "text-gray-600 hover:bg-gray-100"
+                  }`}
+                  style={lecturerPage === "groups" ? { backgroundColor: '#4FC3F7' } : {}}
+                >
+                  <Users className="w-4 h-4 mr-2" />
+                  Groups
+                </Button>
+                <Button
+                  variant={lecturerPage === "ai-analysis" ? "default" : "ghost"}
+                  onClick={() => setLecturerPage("ai-analysis")}
+                  className={`transition-all duration-200 ${
+                    lecturerPage === "ai-analysis"
+                      ? "text-white shadow-md hover:opacity-90"
+                      : "text-gray-600 hover:bg-gray-100"
+                  }`}
+                  style={lecturerPage === "ai-analysis" ? { backgroundColor: '#4FC3F7' } : {}}
+                >
+                  <Heart className="w-4 h-4 mr-2" />
+                  AI Analysis
                 </Button>
               </nav>
             )}
@@ -136,6 +202,10 @@ export default function App() {
             <Button
               variant="outline"
               onClick={() => {
+                // Clear session-specific health data on logout
+                localStorage.removeItem('medisight_form_data');
+                localStorage.removeItem('medisight_activity_logs');
+                localStorage.removeItem('medisight_metrics');
                 logout();
                 setCurrentPage("dashboard");
               }}
@@ -148,62 +218,120 @@ export default function App() {
 
           {/* Mobile Navigation for Users */}
           {userRole === "user" && (
-            <nav className="md:hidden flex items-center gap-2 mt-4 overflow-x-auto pb-2">
+            <nav className="md:hidden grid grid-cols-2 gap-2 mt-4 pb-2">
               <Button
                 variant={currentPage === "dashboard" ? "default" : "ghost"}
-                onClick={() => handleNavigate("dashboard")}
-                className={`flex-shrink-0 ${
+                onClick={() => setCurrentPage("dashboard")}
+                className={`justify-start transition-all duration-200 ${
                   currentPage === "dashboard"
-                    ? "bg-[#4FC3F7] text-white"
-                    : "text-gray-600"
+                    ? "bg-[#4FC3F7] text-white shadow-md"
+                    : "text-gray-600 hover:bg-gray-100"
                 }`}
                 size="sm"
               >
-                <Home className="w-4 h-4 mr-2" />
-                Dashboard
-              </Button>
-              <Button
-                variant={currentPage === "history" ? "default" : "ghost"}
-                onClick={() => handleNavigate("history")}
-                className={`flex-shrink-0 ${
-                  currentPage === "history"
-                    ? "bg-[#4FC3F7] text-white"
-                    : "text-gray-600"
-                }`}
-                size="sm"
-              >
-                <TrendingUp className="w-4 h-4 mr-2" />
-                History
+                <Home className="w-4 h-4 mr-2 flex-shrink-0" />
+                <span className="truncate">Dashboard</span>
               </Button>
               <Button
                 variant={
                   currentPage === "recommendations" ? "default" : "ghost"
                 }
-                onClick={() => handleNavigate("recommendations")}
-                className={`flex-shrink-0 ${
+                onClick={() => setCurrentPage("recommendations")}
+                className={`justify-start transition-all duration-200 ${
                   currentPage === "recommendations"
-                    ? "bg-[#4FC3F7] text-white"
-                    : "text-gray-600"
+                    ? "bg-[#4FC3F7] text-white shadow-md"
+                    : "text-gray-600 hover:bg-gray-100"
                 }`}
                 size="sm"
               >
-                <Lightbulb className="w-4 h-4 mr-2" />
-                Tips
+                <Lightbulb className="w-4 h-4 mr-2 flex-shrink-0" />
+                <span className="truncate">Tips</span>
               </Button>
               <Button
                 variant={
                   currentPage === "ai-assistant" ? "default" : "ghost"
                 }
-                onClick={() => handleNavigate("ai-assistant")}
-                className={`flex-shrink-0 ${
+                onClick={() => setCurrentPage("ai-assistant")}
+                className={`justify-start transition-all duration-200 ${
                   currentPage === "ai-assistant"
-                    ? "bg-[#4FC3F7] text-white"
-                    : "text-gray-600"
+                    ? "bg-[#4FC3F7] text-white shadow-md"
+                    : "text-gray-600 hover:bg-gray-100"
                 }`}
                 size="sm"
               >
-                <Heart className="w-4 h-4 mr-2" />
-                AI
+                <Heart className="w-4 h-4 mr-2 flex-shrink-0" />
+                <span className="truncate">AI Assistant</span>
+              </Button>
+              <Button
+                variant={currentPage === "history" ? "default" : "ghost"}
+                onClick={() => setCurrentPage("history")}
+                className={`justify-start transition-all duration-200 ${
+                  currentPage === "history"
+                    ? "bg-[#4FC3F7] text-white shadow-md"
+                    : "text-gray-600 hover:bg-gray-100"
+                }`}
+                size="sm"
+              >
+                <TrendingUp className="w-4 h-4 mr-2 flex-shrink-0" />
+                <span className="truncate">History</span>
+              </Button>
+            </nav>
+          )}
+
+          {/* Mobile Navigation for Lecturers */}
+          {userRole === "lecturer" && (
+            <nav className="md:hidden grid grid-cols-2 gap-2 mt-4 pb-2">
+              <Button
+                variant={lecturerPage === "overview" ? "default" : "ghost"}
+                onClick={() => setLecturerPage("overview")}
+                className={`justify-start transition-all duration-200 ${
+                  lecturerPage === "overview"
+                    ? "bg-[#4FC3F7] text-white shadow-md"
+                    : "text-gray-600 hover:bg-gray-100"
+                }`}
+                size="sm"
+              >
+                <Home className="w-4 h-4 mr-2 flex-shrink-0" />
+                <span className="truncate">Overview</span>
+              </Button>
+              <Button
+                variant={lecturerPage === "students" ? "default" : "ghost"}
+                onClick={() => setLecturerPage("students")}
+                className={`justify-start transition-all duration-200 ${
+                  lecturerPage === "students"
+                    ? "bg-[#4FC3F7] text-white shadow-md"
+                    : "text-gray-600 hover:bg-gray-100"
+                }`}
+                size="sm"
+              >
+                <TrendingUp className="w-4 h-4 mr-2 flex-shrink-0" />
+                <span className="truncate">Students</span>
+              </Button>
+              <Button
+                variant={lecturerPage === "groups" ? "default" : "ghost"}
+                onClick={() => setLecturerPage("groups")}
+                className={`justify-start transition-all duration-200 ${
+                  lecturerPage === "groups"
+                    ? "bg-[#4FC3F7] text-white shadow-md"
+                    : "text-gray-600 hover:bg-gray-100"
+                }`}
+                size="sm"
+              >
+                <Users className="w-4 h-4 mr-2 flex-shrink-0" />
+                <span className="truncate">Groups</span>
+              </Button>
+              <Button
+                variant={lecturerPage === "ai-analysis" ? "default" : "ghost"}
+                onClick={() => setLecturerPage("ai-analysis")}
+                className={`justify-start transition-all duration-200 ${
+                  lecturerPage === "ai-analysis"
+                    ? "bg-[#4FC3F7] text-white shadow-md"
+                    : "text-gray-500 hover:bg-gray-100"
+                }`}
+                size="sm"
+              >
+                <Heart className="w-4 h-4 mr-2 flex-shrink-0" />
+                <span className="truncate">AI Analysis</span>
               </Button>
             </nav>
           )}
@@ -213,9 +341,9 @@ export default function App() {
       {/* Main Content */}
       <main>
         {userRole === "lecturer" ? (
-          <LecturerDashboard />
+          <LecturerDashboard activeTab={lecturerPage} onTabChange={setLecturerPage} />
         ) : (
-          <>
+          <div key={currentPage} className="page-transition">
             {currentPage === "dashboard" && (
               <UserDashboard userName={displayName} onNavigate={handleNavigate} />
             )}
@@ -235,7 +363,7 @@ export default function App() {
                 <p className="text-gray-600 mt-2">Settings page coming soon...</p>
               </div>
             )}
-          </>
+          </div>
         )}
       </main>
 

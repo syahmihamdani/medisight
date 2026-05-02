@@ -99,6 +99,42 @@ export function buildRecommendations(metric) {
     suggestionLibrary[metric.bmi_category] ??
     suggestionLibrary.Normal;
 
+  // Calculate PAL
+  const pal = metric.tee / metric.bmr;
+
+  // Clone recommendations to avoid mutating library
+  const recommendations = [
+    {
+      key: "activity",
+      title: "Physical Activity",
+      suggestions: [...library.activity],
+    },
+    {
+      key: "nutrition",
+      title: "Nutrition & Diet",
+      suggestions: [...library.nutrition],
+    },
+    {
+      key: "lifestyle",
+      title: "Lifestyle Adjustments",
+      suggestions: [...library.lifestyle],
+    },
+  ];
+
+  // Inject PAL-specific advice
+  if (pal < 1.4) {
+    recommendations[0].suggestions.push("Focus on increasing non-exercise activity (NEAT) by standing or walking during calls.");
+    recommendations[2].suggestions.push("Set a 'movement alarm' every 60 minutes to break long sedentary periods.");
+  } else if (pal >= 1.7) {
+    recommendations[0].suggestions.push("Monitor for signs of overtraining and prioritize active recovery days.");
+    recommendations[1].suggestions.push("Ensure adequate electrolyte and carbohydrate intake to fuel high-intensity sessions.");
+  }
+
+  // Inject BMI-specific activity tweaks
+  if (metric.bmi_category === "Obese" || metric.bmi_category === "Overweight") {
+    recommendations[0].suggestions.unshift("Prioritize joint-friendly activities like swimming or stationary cycling.");
+  }
+
   return {
     status: {
       bmi: metric.bmi,
@@ -107,23 +143,7 @@ export function buildRecommendations(metric) {
       tee: metric.tee,
       bmr: metric.bmr,
     },
-    recommendations: [
-      {
-        key: "activity",
-        title: "Physical Activity",
-        suggestions: library.activity,
-      },
-      {
-        key: "nutrition",
-        title: "Nutrition & Diet",
-        suggestions: library.nutrition,
-      },
-      {
-        key: "lifestyle",
-        title: "Lifestyle Adjustments",
-        suggestions: library.lifestyle,
-      },
-    ],
+    recommendations,
   };
 }
 

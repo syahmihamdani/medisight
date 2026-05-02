@@ -52,11 +52,16 @@ const mapMembersToStudents = (
     group: groupName,
   }));
 
-export function LecturerDashboard() {
-  const { token } = useAuth();
+interface LecturerDashboardProps {
+  activeTab: 'overview' | 'students' | 'groups' | 'ai-analysis';
+  onTabChange: (tab: 'overview' | 'students' | 'groups' | 'ai-analysis') => void;
+}
+
+export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardProps) {
+  const { token, user } = useAuth();
+  const userName = user?.name || user?.email?.split('@')[0] || "Lecturer";
   const [groups, setGroups] = useState<LecturerGroupSummary[]>([]);
   const [selectedGroup, setSelectedGroup] = useState<string>('all');
-  const [activeTab, setActiveTab] = useState<'overview' | 'students' | 'groups' | 'ai-analysis'>('overview');
   const [groupMembersCache, setGroupMembersCache] = useState<Record<number, GroupMemberWithMetrics[]>>({});
   const [students, setStudents] = useState<StudentRow[]>([]);
   const [loadingGroups, setLoadingGroups] = useState(true);
@@ -251,15 +256,18 @@ export function LecturerDashboard() {
   return (
     <div className="p-4 md:p-8 max-w-7xl mx-auto">
       {/* Header */}
-      <div className="mb-8">
-        <div className="flex items-center justify-between flex-wrap gap-4">
-          <div>
+      <div className="mb-10">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="animate-in slide-in-from-left duration-700">
             <h1 className="text-3xl mb-2 flex items-center gap-3">
-              <Users className="w-8 h-8 text-[#4FC3F7]" />
-              Lecturer Dashboard
+              <span className="text-4xl">🎓</span>
+              Welcome back, {userName}!
             </h1>
-            <p className="text-gray-600">Monitor and analyze student health data</p>
-            {error && <p className="text-sm text-red-600 mt-2">{error}</p>}
+            <p className="text-gray-600 flex items-center gap-2">
+              <Users className="w-4 h-4 text-[#4FC3F7]" />
+              Manage your student cohorts and analyze health trends
+            </p>
+            {error && <p className="text-sm text-red-600 mt-3 p-3 bg-red-50 rounded-lg border border-red-100 animate-in fade-in">{error}</p>}
           </div>
           <Button 
             onClick={handleExportData}
@@ -272,43 +280,13 @@ export function LecturerDashboard() {
         </div>
       </div>
 
-      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as typeof activeTab)} className="space-y-6">
-        <TabsList className="w-full h-12 flex gap-2 bg-transparent p-0 border-0">
-          <TabsTrigger 
-            value="overview" 
-            className="flex-1 text-sm h-12 rounded-md data-[state=active]:bg-[#4FC3F7] data-[state=active]:text-white data-[state=inactive]:bg-transparent data-[state=inactive]:text-gray-600 hover:bg-gray-100 transition-colors flex items-center justify-center gap-2"
-          >
-            <Home className="w-4 h-4" />
-            <span>Overview</span>
-          </TabsTrigger>
-          <TabsTrigger 
-            value="students" 
-            className="flex-1 text-sm h-12 rounded-md data-[state=active]:bg-[#4FC3F7] data-[state=active]:text-white data-[state=inactive]:bg-transparent data-[state=inactive]:text-gray-600 hover:bg-gray-100 transition-colors flex items-center justify-center gap-2"
-          >
-            <TrendingUp className="w-4 h-4" />
-            <span>Student Data</span>
-          </TabsTrigger>
-          <TabsTrigger 
-            value="groups" 
-            className="flex-1 text-sm h-12 rounded-md data-[state=active]:bg-[#4FC3F7] data-[state=active]:text-white data-[state=inactive]:bg-transparent data-[state=inactive]:text-gray-600 hover:bg-gray-100 transition-colors flex items-center justify-center gap-2"
-          >
-            <Users className="w-4 h-4" />
-            <span>Manage Groups</span>
-          </TabsTrigger>
-          <TabsTrigger 
-            value="ai-analysis" 
-            className="flex-1 text-sm h-12 rounded-md data-[state=active]:bg-[#4FC3F7] data-[state=active]:text-white data-[state=inactive]:bg-transparent data-[state=inactive]:text-gray-600 hover:bg-gray-100 transition-colors flex items-center justify-center gap-2"
-          >
-            <Heart className="w-4 h-4" />
-            <span>AI Analysis</span>
-          </TabsTrigger>
-        </TabsList>
+      <Tabs value={activeTab} onValueChange={(value) => onTabChange(value as any)} className="space-y-6">
 
         {/* Overview Tab */}
-        <TabsContent value="overview" className="space-y-6">
+        <TabsContent value="overview" className="space-y-8 page-transition">
           {/* Summary Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-            <Card className="shadow-lg border-0 bg-gradient-to-br from-blue-50 to-white">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <Card className="shadow-lg border-0 bg-gradient-to-br from-[#4FC3F7]/10 to-white transition-all hover:scale-[1.02] duration-300">
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm text-gray-600 flex items-center gap-2">
                   <Users className="w-4 h-4" />
@@ -321,7 +299,7 @@ export function LecturerDashboard() {
               </CardContent>
             </Card>
 
-            <Card className="shadow-lg border-0 bg-gradient-to-br from-green-50 to-white">
+            <Card className="shadow-lg border-0 bg-gradient-to-br from-[#A5D6A7]/10 to-white transition-all hover:scale-[1.02] duration-300">
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm text-gray-600">Average BMI</CardTitle>
               </CardHeader>
@@ -331,7 +309,7 @@ export function LecturerDashboard() {
               </CardContent>
             </Card>
 
-            <Card className="shadow-lg border-0 bg-gradient-to-br from-green-50 to-white">
+            <Card className="shadow-lg border-0 bg-gradient-to-br from-green-50/30 to-white transition-all hover:scale-[1.02] duration-300">
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm text-gray-600">Normal Weight</CardTitle>
               </CardHeader>
@@ -341,7 +319,7 @@ export function LecturerDashboard() {
               </CardContent>
             </Card>
 
-            <Card className="shadow-lg border-0 bg-gradient-to-br from-red-50 to-white">
+            <Card className="shadow-lg border-0 bg-gradient-to-br from-red-50 to-white transition-all hover:scale-[1.02] duration-300">
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm text-gray-600">At Risk</CardTitle>
               </CardHeader>
@@ -404,7 +382,7 @@ export function LecturerDashboard() {
         </TabsContent>
 
         {/* Student Data Tab */}
-        <TabsContent value="students" className="space-y-6">
+        <TabsContent value="students" className="space-y-6 page-transition">
           <Card className="shadow-lg border-0">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -498,7 +476,7 @@ export function LecturerDashboard() {
         </TabsContent>
 
         {/* Groups Tab */}
-        <TabsContent value="groups" className="space-y-6">
+        <TabsContent value="groups" className="space-y-6 page-transition">
           <div className="flex justify-between items-center">
             <div>
               <h3 className="text-xl">Manage Student Groups</h3>
@@ -585,7 +563,7 @@ export function LecturerDashboard() {
                         className="w-full text-[#4FC3F7] border-[#4FC3F7] hover:bg-[#4FC3F7]/10"
                         onClick={() => {
                           setSelectedGroup(group.group_id.toString());
-                          setActiveTab('students');
+                          onTabChange('students');
                         }}
                       >
                         <BarChart3 className="w-4 h-4 mr-2" />
@@ -600,7 +578,7 @@ export function LecturerDashboard() {
         </TabsContent>
 
         {/* AI Analysis Tab */}
-        <TabsContent value="ai-analysis" className="space-y-6">
+        <TabsContent value="ai-analysis" className="space-y-6 page-transition">
           {groups.length === 0 ? (
             <Card className="shadow-lg border-0">
               <CardContent className="py-12 text-center">

@@ -16,6 +16,18 @@ import { Alert, AlertDescription } from "./ui/alert";
 import { buildUserFallbackAdvice } from "../utils/aiFallbacks";
 import { formatAIResponse } from "../utils/formatAIResponse";
 
+function getLocalMetrics(): { bmi: number; bmr: number; tee: number; bmiCategory: string } | null {
+  try {
+    const raw = localStorage.getItem('medisight_metrics');
+    if (!raw) return null;
+    const m = JSON.parse(raw);
+    if (m && typeof m.bmi === 'number' && typeof m.bmr === 'number' && typeof m.tee === 'number') {
+      return { bmi: m.bmi, bmr: m.bmr, tee: m.tee, bmiCategory: m.bmiCategory ?? '' };
+    }
+  } catch { /* ignore */ }
+  return null;
+}
+
 interface HealthAIAssistantProps {
   onNavigate: (page: "dashboard" | "history" | "recommendations" | "settings") => void;
 }
@@ -33,6 +45,7 @@ export function HealthAIAssistant({ onNavigate }: HealthAIAssistantProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [hasAskedFirstQuestion, setHasAskedFirstQuestion] = useState(false);
+  const [localMetrics] = useState(getLocalMetrics);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -239,6 +252,38 @@ export function HealthAIAssistant({ onNavigate }: HealthAIAssistantProps) {
 
         {/* Sidebar */}
         <div className="space-y-4">
+          {/* Current Metrics Card */}
+          {localMetrics && (() => {
+            const pal = localMetrics.tee / localMetrics.bmr;
+            const palLabel = pal < 1.4 ? "Sedentary" : pal < 1.6 ? "Lightly Active" : pal < 1.9 ? "Moderately Active" : "Very Active";
+            const palColor = pal < 1.4 ? "text-red-600" : pal < 1.6 ? "text-green-600" : pal < 1.9 ? "text-green-700" : "text-purple-600";
+            return (
+              <Card className="shadow-lg border-0 bg-gradient-to-br from-[#4FC3F7]/10 to-white">
+                <CardHeader>
+                  <CardTitle className="text-sm">Your Current Metrics</CardTitle>
+                  <CardDescription className="text-xs">Data used for AI responses</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-500">BMI</span>
+                    <span className="font-bold">{localMetrics.bmi} <span className="font-normal text-gray-400">({localMetrics.bmiCategory})</span></span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-500">BMR</span>
+                    <span className="font-bold">{localMetrics.bmr} <span className="font-normal text-gray-400">kcal</span></span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-500">TEE</span>
+                    <span className="font-bold">{localMetrics.tee} <span className="font-normal text-gray-400">kcal</span></span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-500">Activity</span>
+                    <span className={`font-bold ${palColor}`}>{palLabel}</span>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })()}
           {/* Quick Actions */}
           <Card className="shadow-lg border-0 bg-gradient-to-br from-[#4FC3F7]/10 to-white">
             <CardHeader>
