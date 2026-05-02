@@ -113,3 +113,28 @@ export async function getGroupMembers(groupId) {
   return result.rows;
 }
 
+export async function updateGroup(groupId, { name, description }) {
+  const result = await pool.query(
+    `
+    UPDATE groups
+    SET name = $2, description = $3
+    WHERE group_id = $1
+    RETURNING *
+    `,
+    [groupId, name, description],
+  );
+  return result.rows[0];
+}
+
+export async function deleteGroup(groupId) {
+  const result = await pool.query(
+    `
+    DELETE FROM groups
+    WHERE group_id = $1
+    RETURNING *
+    `,
+    [groupId],
+  );
+  return result.rows[0];
+}
+

@@ -131,6 +131,17 @@ export const api = {
       token,
       body: payload,
     }),
+  updateLecturerGroup: (token: string, groupId: number, payload: { name: string; description?: string }) =>
+    request<{ group: GroupResponse }>(`/api/groups/${groupId}`, {
+      method: "PUT",
+      token,
+      body: payload,
+    }),
+  deleteLecturerGroup: (token: string, groupId: number) =>
+    request<{ message: string }>(`/api/groups/${groupId}`, {
+      method: "DELETE",
+      token,
+    }),
   getGroupMembers: (token: string, groupId: number) =>
     request<{ group: GroupResponse; members: GroupMemberWithMetrics[] }>(
       `/api/groups/${groupId}/members`,
@@ -148,13 +159,16 @@ export const api = {
     }),
   analyzeGroupData: (
     token: string,
-    groupId: number,
+    groupId: number | number[],
     options?: { analysisType?: string; customPrompt?: string },
   ) =>
     request<{ response: string; groupInfo: any }>("/api/ai/group-analysis", {
       method: "POST",
       token,
-      body: { groupId, ...options },
+      body: { 
+        ...(Array.isArray(groupId) ? { groupIds: groupId } : { groupId }), 
+        ...options 
+      },
     }),
 };
 

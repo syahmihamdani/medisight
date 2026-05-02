@@ -8,6 +8,8 @@ import {
   getGroupMembershipByUser,
   listGroupsByOwner,
   removeMemberFromGroup,
+  updateGroup,
+  deleteGroup,
 } from "../models/groupModel.js";
 import { getLatestMetricByUser } from "../models/metricModel.js";
 
@@ -176,6 +178,49 @@ export async function handleGetGroupMembers(req, res) {
   } catch (error) {
     console.error("Failed to fetch group members", error);
     res.status(500).json({ message: "Failed to fetch group members" });
+  }
+}
+
+export async function handleUpdateGroup(req, res) {
+  try {
+    const { groupId } = req.params;
+    const { name, description } = req.body;
+    const userId = req.user.user_id;
+
+    const group = await getGroupById(groupId);
+    if (!group) {
+      return res.status(404).json({ message: "Group not found" });
+    }
+    if (group.owner_id !== userId) {
+      return res.status(403).json({ message: "Not authorized to update this group" });
+    }
+
+    const updated = await updateGroup(groupId, { name, description });
+    res.json({ group: updated });
+  } catch (error) {
+    console.error("Failed to update group", error);
+    res.status(500).json({ message: "Failed to update group" });
+  }
+}
+
+export async function handleDeleteGroup(req, res) {
+  try {
+    const { groupId } = req.params;
+    const userId = req.user.user_id;
+
+    const group = await getGroupById(groupId);
+    if (!group) {
+      return res.status(404).json({ message: "Group not found" });
+    }
+    if (group.owner_id !== userId) {
+      return res.status(403).json({ message: "Not authorized to delete this group" });
+    }
+
+    await deleteGroup(groupId);
+    res.json({ message: "Group deleted successfully" });
+  } catch (error) {
+    console.error("Failed to delete group", error);
+    res.status(500).json({ message: "Failed to delete group" });
   }
 }
 

@@ -80,6 +80,15 @@ export function formatAIResponse(text: string): React.ReactNode {
   for (const line of lines) {
     const trimmed = line.trim();
     
+    // Check for horizontal rule
+    if (trimmed.match(/^([-*_])\1{2,}$/)) {
+      flushParagraph();
+      flushList();
+      flushTable();
+      blocks.push({ type: 'paragraph', content: '---' }); // We'll render this as an <hr/>
+      continue;
+    }
+
     // Check for heading
     if (trimmed.match(/^#{1,6}\s+/)) {
       flushParagraph();
@@ -245,7 +254,11 @@ export function formatAIResponse(text: string): React.ReactNode {
           );
         }
 
-        // Regular paragraph
+        // Regular paragraph or horizontal rule
+        if (block.content === '---') {
+          return <hr key={idx} className="my-8 border-gray-200" />;
+        }
+
         return (
           <p key={idx} className="text-gray-700 leading-relaxed">
             {formatInlineMarkdown(block.content)}
@@ -304,16 +317,26 @@ function formatInlineMarkdown(text: string): React.ReactNode {
   filteredMatches.forEach((match, idx) => {
     // Add text before match
     if (match.start > currentIndex) {
-      parts.push(text.substring(currentIndex, match.start));
+      let segment = text.substring(currentIndex, match.start);
+      // Basic LaTeX cleanup for remaining text
+      segment = segment.replace(/\$([^$]+)\$/g, '$1');
+      segment = segment.replace(/\\bar\{x\}/g, 'average');
+      segment = segment.replace(/\\pm/g, '±');
+      parts.push(segment);
     }
 
     // Add formatted match
+    let content = match.content;
+    // Basic LaTeX cleanup for content inside formatting
+    content = content.replace(/\\bar\{x\}/g, 'average');
+    content = content.replace(/\\pm/g, '±');
+
     if (match.type === 'bold') {
-      parts.push(<strong key={`bold-${idx}`} className="font-semibold text-gray-900">{match.content}</strong>);
+      parts.push(<strong key={`bold-${idx}`} className="font-semibold text-gray-900">{content}</strong>);
     } else if (match.type === 'italic') {
-      parts.push(<em key={`italic-${idx}`} className="italic">{match.content}</em>);
+      parts.push(<em key={`italic-${idx}`} className="italic">{content}</em>);
     } else if (match.type === 'code') {
-      parts.push(<code key={`code-${idx}`} className="bg-gray-100 px-1.5 py-0.5 rounded text-sm font-mono text-gray-800">{match.content}</code>);
+      parts.push(<code key={`code-${idx}`} className="bg-gray-100 px-1.5 py-0.5 rounded text-sm font-mono text-gray-800">{content}</code>);
     }
 
     currentIndex = match.end;
@@ -321,7 +344,12 @@ function formatInlineMarkdown(text: string): React.ReactNode {
 
   // Add remaining text
   if (currentIndex < text.length) {
-    parts.push(text.substring(currentIndex));
+    let segment = text.substring(currentIndex);
+    // Basic LaTeX cleanup
+    segment = segment.replace(/\$([^$]+)\$/g, '$1');
+    segment = segment.replace(/\\bar\{x\}/g, 'average');
+    segment = segment.replace(/\\pm/g, '±');
+    parts.push(segment);
   }
 
   return parts.length > 0 ? <>{parts}</> : text;

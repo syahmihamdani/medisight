@@ -6,6 +6,8 @@ import {
   handleJoinGroup,
   handleLeaveGroup,
   handleListGroups,
+  handleUpdateGroup,
+  handleDeleteGroup,
 } from "../controllers/groupController.js";
 import { requireRole } from "../middleware/authMiddleware.js";
 
@@ -22,6 +24,8 @@ router.get(
   requireRole("lecturer"),
   handleGetGroupMembers,
 );
+router.put("/:groupId", requireRole("lecturer"), handleUpdateGroup);
+router.delete("/:groupId", requireRole("lecturer"), handleDeleteGroup);
 
 export default router;
 

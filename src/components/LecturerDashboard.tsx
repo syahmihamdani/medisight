@@ -7,7 +7,7 @@ import { Badge } from './ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
-import { Users, Download, Plus, BarChart3, User, Home, TrendingUp, Lightbulb, Heart } from 'lucide-react';
+import { Users, Download, Plus, BarChart3, User, Home, TrendingUp, Lightbulb, Heart, Pencil, Trash2 } from 'lucide-react';
 import { BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { api, GroupMemberWithMetrics, LecturerGroupSummary } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
@@ -44,9 +44,9 @@ const mapMembersToStudents = (
     name: member.name,
     email: member.email,
     age: member.metrics?.age,
-    bmi: member.metrics?.bmi,
-    bmr: member.metrics?.bmr,
-    tee: member.metrics?.tee,
+    bmi: member.metrics?.bmi ? Number(member.metrics.bmi) : undefined,
+    bmr: member.metrics?.bmr ? Number(member.metrics.bmr) : undefined,
+    tee: member.metrics?.tee ? Number(member.metrics.tee) : undefined,
     status: member.metrics?.bmi_category ?? 'No data',
     activity: formatActivityLabel(member.metrics?.activity_level),
     group: groupName,
@@ -70,6 +70,8 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
   const [newGroupName, setNewGroupName] = useState('');
   const [newGroupDesc, setNewGroupDesc] = useState('');
   const [showNewGroupDialog, setShowNewGroupDialog] = useState(false);
+  const [editingGroup, setEditingGroup] = useState<LecturerGroupSummary | null>(null);
+  const [showEditGroupDialog, setShowEditGroupDialog] = useState(false);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   const ensureGroupMembers = useCallback(
@@ -167,20 +169,21 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
   }, [selectedGroup]);
 
   const handleExportData = () => {
+    const headers = ['ID', 'Name', 'Email', 'Age', 'Group', 'BMI', 'BMR', 'TEE', 'Status', 'Activity Level'];
     const csvContent = [
-      ['ID', 'Name', 'Email', 'Age', 'Group', 'BMI', 'BMR', 'TEE', 'Status', 'Activity Level'].join(','),
+      headers.join(','),
       ...students.map((s) =>
         [
-          s.id,
-          s.name,
-          s.email,
-          s.age ?? '',
-          s.group,
-          s.bmi ?? '',
-          s.bmr ?? '',
-          s.tee ?? '',
-          s.status,
-          s.activity,
+          `"${s.id}"`,
+          `"${s.name}"`,
+          `"${s.email}"`,
+          `"${s.age ?? ''}"`,
+          `"${s.group}"`,
+          `"${s.bmi ?? ''}"`,
+          `"${s.bmr ?? ''}"`,
+          `"${s.tee ?? ''}"`,
+          `"${s.status}"`,
+          `"${s.activity}"`,
         ].join(','),
       ),
     ].join('\n');
@@ -219,6 +222,38 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
       setShowNewGroupDialog(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create group');
+    }
+  };
+
+  const handleUpdateGroup = async () => {
+    if (!token || !editingGroup || !editingGroup.name.trim()) return;
+    try {
+      const response = await api.updateLecturerGroup(token, editingGroup.group_id, {
+        name: editingGroup.name,
+        description: editingGroup.description,
+      });
+      const updatedGroups = groups.map(g => g.group_id === editingGroup.group_id ? { ...g, ...response.group } : g);
+      setGroups(updatedGroups);
+      await refreshStudents(selectedGroup, updatedGroups);
+      setShowEditGroupDialog(false);
+      setEditingGroup(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update group');
+    }
+  };
+
+  const handleDeleteGroup = async (groupId: number) => {
+    if (!token || !window.confirm('Are you sure you want to delete this group? This will not delete the users, but they will no longer be in this group.')) return;
+    try {
+      await api.deleteLecturerGroup(token, groupId);
+      const updatedGroups = groups.filter(g => g.group_id !== groupId);
+      setGroups(updatedGroups);
+      if (selectedGroup === groupId.toString()) {
+        setSelectedGroup('all');
+      }
+      await refreshStudents(selectedGroup === groupId.toString() ? 'all' : selectedGroup, updatedGroups);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete group');
     }
   };
 
@@ -263,75 +298,69 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
               <span className="text-4xl">🎓</span>
               Welcome back, {userName}!
             </h1>
-            <p className="text-gray-600 flex items-center gap-2">
+            <p className="text-gray-600 flex items-center gap-2 mb-4">
               <Users className="w-4 h-4 text-[#4FC3F7]" />
               Manage your student cohorts and analyze health trends
             </p>
             {error && <p className="text-sm text-red-600 mt-3 p-3 bg-red-50 rounded-lg border border-red-100 animate-in fade-in">{error}</p>}
           </div>
-          <Button 
-            onClick={handleExportData}
-            className="bg-[#A5D6A7] hover:bg-[#A5D6A7]/90 text-white"
-            disabled={students.length === 0}
-          >
-            <Download className="w-4 h-4 mr-2" />
-            Export Results
-          </Button>
         </div>
       </div>
 
-      <Tabs value={activeTab} onValueChange={(value) => onTabChange(value as any)} className="space-y-6">
+      <Tabs value={activeTab} onValueChange={(val: any) => onTabChange(val)} className="space-y-6">
 
         {/* Overview Tab */}
-        <TabsContent value="overview" className="space-y-8 page-transition">
+        <TabsContent value="overview" className="flex flex-col gap-y-20 page-transition pt-8">
           {/* Summary Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             <Card className="shadow-lg border-0 bg-gradient-to-br from-[#4FC3F7]/10 to-white transition-all hover:scale-[1.02] duration-300">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm text-gray-600 flex items-center gap-2">
-                  <Users className="w-4 h-4" />
+              <CardHeader className="p-4 pb-2">
+                <CardTitle className="text-xs text-gray-600 flex items-center gap-2 uppercase tracking-wider font-semibold">
+                  <Users className="w-3.5 h-3.5" />
                   Total Students
                 </CardTitle>
               </CardHeader>
-              <CardContent>
-                <div className="text-3xl text-[#4FC3F7]">{totalStudents}</div>
-                <p className="text-xs text-gray-500 mt-1">Active participants</p>
+              <CardContent className="p-4 pt-0">
+                <div className="text-2xl font-bold text-[#0288D1]">{totalStudents}</div>
+                <p className="text-[10px] text-gray-500 mt-0.5">Active participants</p>
               </CardContent>
             </Card>
 
             <Card className="shadow-lg border-0 bg-gradient-to-br from-[#A5D6A7]/10 to-white transition-all hover:scale-[1.02] duration-300">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm text-gray-600">Average BMI</CardTitle>
+              <CardHeader className="p-4 pb-2">
+                <CardTitle className="text-xs text-gray-600 uppercase tracking-wider font-semibold">Average BMI</CardTitle>
               </CardHeader>
-              <CardContent>
-                <div className="text-3xl text-[#A5D6A7]">{avgBmi}</div>
-                <p className="text-xs text-gray-500 mt-1">Group average</p>
+              <CardContent className="p-4 pt-0">
+                <div className="text-2xl font-bold text-[#2E7D32]">{avgBmi}</div>
+                <p className="text-[10px] text-gray-500 mt-0.5">Group average</p>
               </CardContent>
             </Card>
 
             <Card className="shadow-lg border-0 bg-gradient-to-br from-green-50/30 to-white transition-all hover:scale-[1.02] duration-300">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm text-gray-600">Normal Weight</CardTitle>
+              <CardHeader className="p-4 pb-2">
+                <CardTitle className="text-xs text-gray-600 uppercase tracking-wider font-semibold">Normal Weight</CardTitle>
               </CardHeader>
-              <CardContent>
-                <div className="text-3xl text-green-600">{normalCount}</div>
-                <p className="text-xs text-gray-500 mt-1">Healthy students</p>
+              <CardContent className="p-4 pt-0">
+                <div className="text-2xl font-bold text-green-600">{normalCount}</div>
+                <p className="text-[10px] text-gray-500 mt-0.5">Healthy students</p>
               </CardContent>
             </Card>
 
             <Card className="shadow-lg border-0 bg-gradient-to-br from-red-50 to-white transition-all hover:scale-[1.02] duration-300">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm text-gray-600">At Risk</CardTitle>
+              <CardHeader className="p-4 pb-2">
+                <CardTitle className="text-xs text-gray-600 uppercase tracking-wider font-semibold">At Risk</CardTitle>
               </CardHeader>
-              <CardContent>
-                <div className="text-3xl text-red-600">{atRiskCount}</div>
-                <p className="text-xs text-gray-500 mt-1">Need attention</p>
+              <CardContent className="p-4 pt-0">
+                <div className="text-2xl font-bold text-red-600">{atRiskCount}</div>
+                <p className="text-[10px] text-gray-500 mt-0.5">Need attention</p>
               </CardContent>
             </Card>
           </div>
 
+          <div className="py-6" />
+
           {/* Charts */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
             <Card className="shadow-lg border-0">
               <CardHeader>
                 <CardTitle>BMI Status Distribution</CardTitle>
@@ -382,19 +411,30 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
         </TabsContent>
 
         {/* Student Data Tab */}
-        <TabsContent value="students" className="space-y-6 page-transition">
+        <TabsContent value="students" className="space-y-10 page-transition">
           <Card className="shadow-lg border-0">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <User className="w-5 h-5 text-[#4FC3F7]" />
-                Student Health Records
-              </CardTitle>
-              <CardDescription>Detailed view of all student health metrics</CardDescription>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-7">
+              <div className="space-y-1">
+                <CardTitle className="flex items-center gap-2 text-xl">
+                  <User className="w-5 h-5 text-[#4FC3F7]" />
+                  Student Health Records
+                </CardTitle>
+                <CardDescription>Detailed view of all student health metrics</CardDescription>
+              </div>
+              <Button
+                onClick={handleExportData}
+                size="sm"
+                className="bg-[#A5D6A7] hover:bg-[#A5D6A7]/90 text-white shadow-sm"
+                disabled={students.length === 0}
+              >
+                <Download className="w-4 h-4 mr-2" />
+                Export Results
+              </Button>
             </CardHeader>
             <CardContent>
               <div className="mb-4">
                 <Label>Filter by Group</Label>
-                <select 
+                <select
                   className="w-full md:w-64 mt-2 h-10 rounded-md border border-input bg-background px-3"
                   value={selectedGroup}
                   onChange={(e) => setSelectedGroup(e.target.value)}
@@ -454,10 +494,10 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
                           <TableCell>
                             <Badge
                               className={`
-                                ${student.status === 'Normal' ? 'bg-green-500' : 
-                                  student.status === 'Overweight' ? 'bg-orange-500' : 
-                                  student.status === 'Obese' ? 'bg-red-500' : 
-                                  'bg-yellow-500'} 
+                                ${student.status === 'Normal' ? 'bg-green-500' :
+                                  student.status === 'Overweight' ? 'bg-orange-500' :
+                                    student.status === 'Obese' ? 'bg-red-500' :
+                                      'bg-yellow-500'} 
                                 text-white border-0
                               `}
                             >
@@ -476,49 +516,16 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
         </TabsContent>
 
         {/* Groups Tab */}
-        <TabsContent value="groups" className="space-y-6 page-transition">
+        <TabsContent value="groups" className="space-y-10 page-transition">
           <div className="flex justify-between items-center">
             <div>
               <h3 className="text-xl">Manage Student Groups</h3>
               <p className="text-sm text-gray-600 mt-1">Create and organize groups for research cohorts</p>
             </div>
-            <Dialog open={showNewGroupDialog} onOpenChange={setShowNewGroupDialog}>
-              <DialogTrigger asChild>
-                <Button className="bg-[#4FC3F7] hover:bg-[#4FC3F7]/90 text-white">
-                  <Plus className="w-4 h-4 mr-2" />
-                  New Group
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Create New Group</DialogTitle>
-                  <DialogDescription>Add a new student group for monitoring</DialogDescription>
-                </DialogHeader>
-                <div className="space-y-4 pt-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="groupName">Group Name</Label>
-                    <Input
-                      id="groupName"
-                      placeholder="e.g., Physics Year 2"
-                      value={newGroupName}
-                      onChange={(e) => setNewGroupName(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="groupDesc">Description</Label>
-                    <Input
-                      id="groupDesc"
-                      placeholder="Brief description"
-                      value={newGroupDesc}
-                      onChange={(e) => setNewGroupDesc(e.target.value)}
-                    />
-                  </div>
-                  <Button onClick={handleCreateGroup} className="w-full bg-[#4FC3F7] hover:bg-[#4FC3F7]/90 text-white">
-                    Create Group
-                  </Button>
-                </div>
-              </DialogContent>
-            </Dialog>
+            <Button onClick={() => setShowNewGroupDialog(true)} className="bg-[#4FC3F7] hover:bg-[#4FC3F7]/90 text-white">
+              <Plus className="w-4 h-4 mr-2" />
+              New Group
+            </Button>
           </div>
 
           {loadingGroups ? (
@@ -532,7 +539,7 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
               {groups.map((group) => (
                 <Card key={group.group_id} className="shadow-lg border-0 hover:shadow-xl transition-shadow">
                   <CardHeader>
@@ -557,17 +564,36 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
                         {copiedCode === group.join_code ? 'Copied!' : group.join_code}
                       </button>
                     </div>
-                    <div className="pt-2 space-y-2">
-                      <Button 
-                        variant="outline" 
-                        className="w-full text-[#4FC3F7] border-[#4FC3F7] hover:bg-[#4FC3F7]/10"
+                    <div className="pt-2 flex gap-2">
+                      <Button
+                        variant="outline"
+                        className="flex-1 text-[#4FC3F7] border-[#4FC3F7] hover:bg-[#4FC3F7]/10"
                         onClick={() => {
                           setSelectedGroup(group.group_id.toString());
                           onTabChange('students');
                         }}
                       >
                         <BarChart3 className="w-4 h-4 mr-2" />
-                        View Details
+                        Details
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="text-gray-400 hover:text-[#4FC3F7] hover:border-[#4FC3F7]"
+                        onClick={() => {
+                          setEditingGroup(group);
+                          setShowEditGroupDialog(true);
+                        }}
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="text-gray-400 hover:text-red-500 hover:border-red-500"
+                        onClick={() => handleDeleteGroup(group.group_id)}
+                      >
+                        <Trash2 className="w-4 h-4" />
                       </Button>
                     </div>
                   </CardContent>
@@ -578,7 +604,7 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
         </TabsContent>
 
         {/* AI Analysis Tab */}
-        <TabsContent value="ai-analysis" className="space-y-6 page-transition">
+        <TabsContent value="ai-analysis" className="space-y-10 page-transition">
           {groups.length === 0 ? (
             <Card className="shadow-lg border-0">
               <CardContent className="py-12 text-center">
@@ -599,6 +625,69 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
           )}
         </TabsContent>
       </Tabs>
+      <Dialog open={showNewGroupDialog} onOpenChange={setShowNewGroupDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Create New Group</DialogTitle>
+            <DialogDescription>Add a new student group for monitoring</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 pt-4">
+            <div className="space-y-2">
+              <Label htmlFor="groupName">Group Name</Label>
+              <Input
+                id="groupName"
+                placeholder="e.g., Physics Year 2"
+                value={newGroupName}
+                onChange={(e) => setNewGroupName(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="groupDesc">Description</Label>
+              <Input
+                id="groupDesc"
+                placeholder="Brief description"
+                value={newGroupDesc}
+                onChange={(e) => setNewGroupDesc(e.target.value)}
+              />
+            </div>
+            <Button onClick={handleCreateGroup} className="w-full bg-[#4FC3F7] hover:bg-[#4FC3F7]/90 text-white">
+              Create Group
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showEditGroupDialog} onOpenChange={setShowEditGroupDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Group</DialogTitle>
+            <DialogDescription>Update group details</DialogDescription>
+          </DialogHeader>
+          {editingGroup && (
+            <div className="space-y-4 pt-4">
+              <div className="space-y-2">
+                <Label htmlFor="editGroupName">Group Name</Label>
+                <Input
+                  id="editGroupName"
+                  value={editingGroup.name}
+                  onChange={(e) => setEditingGroup({ ...editingGroup, name: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="editGroupDesc">Description</Label>
+                <Input
+                  id="editGroupDesc"
+                  value={editingGroup.description || ''}
+                  onChange={(e) => setEditingGroup({ ...editingGroup, description: e.target.value })}
+                />
+              </div>
+              <Button onClick={handleUpdateGroup} className="w-full bg-[#4FC3F7] hover:bg-[#4FC3F7]/90 text-white">
+                Save Changes
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

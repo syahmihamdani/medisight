@@ -100,48 +100,56 @@ Please provide a helpful, personalized response based on the user's health metri
 export async function handleLecturerGroupAnalysis(req, res) {
   try {
     const lecturerId = req.user.user_id;
-    const { groupId, analysisType = "summary", customPrompt } = req.body;
+    let { groupId, groupIds, analysisType = "summary", customPrompt } = req.body;
 
-    if (!groupId) {
-      return res.status(400).json({ message: "Group ID is required" });
+    // Support both single groupId and multiple groupIds
+    const targetGroupIds = groupIds || (groupId ? [groupId] : []);
+
+    if (targetGroupIds.length === 0) {
+      return res.status(400).json({ message: "At least one Group ID is required" });
     }
 
-    // Verify lecturer owns this group
-    const group = await getGroupById(groupId);
-    if (!group) {
-      return res.status(404).json({ message: "Group not found" });
-    }
-    if (group.owner_id !== lecturerId) {
-      return res.status(403).json({ message: "Not authorized to analyze this group" });
-    }
-
-    const groupMembers = await getGroupMembers(groupId);
-    if (!groupMembers || groupMembers.length === 0) {
-      return res.status(404).json({ message: "Group has no members" });
+    // Fetch and verify all groups
+    const groups = await Promise.all(targetGroupIds.map(id => getGroupById(id)));
+    const unauthorized = groups.some(g => !g || g.owner_id !== lecturerId);
+    
+    if (unauthorized) {
+      return res.status(403).json({ message: "Not authorized to analyze one or more selected groups" });
     }
 
-    // Get group data - check ownership through a query that includes owner_id
-    // For now, we'll trust the middleware, but we should verify ownership
-    const memberIds = groupMembers.map((m) => m.user_id);
-    const groupMetrics = await getLatestMetricsForUsers(memberIds);
+    // Aggregate members from all groups
+    const groupMembersPromises = targetGroupIds.map(id => getGroupMembers(id));
+    const membersByGroup = await Promise.all(groupMembersPromises);
+    const allMembers = membersByGroup.flat();
+    
+    if (allMembers.length === 0) {
+      return res.status(404).json({ message: "Selected groups have no members" });
+    }
+
+    // Remove duplicates if a user is in multiple groups (though schema usually prevents this)
+    const uniqueMemberIds = [...new Set(allMembers.map(m => m.user_id))];
+    const groupMetrics = await getLatestMetricsForUsers(uniqueMemberIds);
 
     if (groupMetrics.length === 0) {
       return res.status(404).json({ 
-        message: "No health metrics found for group members" 
+        message: "No health metrics found for members in selected groups" 
       });
     }
 
     // Format group data for AI analysis
-    const groupDataContext = formatGroupData(groupMembers, groupMetrics);
+    const groupNames = groups.map(g => g.name).join(", ");
+    const groupDataContext = formatGroupData(allMembers, groupMetrics);
 
     // Create prompt based on analysis type
     let systemPrompt;
+    const groupContextLabel = targetGroupIds.length > 1 ? `Multiple Groups (${groupNames})` : `Group: ${groupNames}`;
     
     if (customPrompt) {
-      // Custom analysis requested by lecturer
-      systemPrompt = `You are a research assistant helping a lecturer analyze health metrics data from a student group for academic research purposes.
+      systemPrompt = `You are a research assistant helping a lecturer analyze health metrics data from ${groupContextLabel} for academic research purposes.
 
-GROUP DATA:
+IMPORTANT: Do NOT use LaTeX formulas, mathematical notation (like $\\bar{x}$), or complex symbols. Use standard text (e.g., "average", "mean") and plain Markdown instead.
+
+DATASET SUMMARY:
 ${groupDataContext}
 
 LECTURER'S REQUEST: ${customPrompt.trim()}
@@ -151,23 +159,26 @@ Please provide a comprehensive analysis that includes:
 - Trends and patterns in the data
 - Research-relevant observations
 - Any notable findings or outliers
+- Comparison between groups if applicable
 - Suggestions for further analysis if relevant
 
 Format your response in a clear, academic style suitable for research documentation.`;
     } else {
-      // Default summary analysis
-      systemPrompt = `You are a research assistant helping a lecturer analyze and summarize health metrics data from a student group for academic research purposes.
+      systemPrompt = `You are a research assistant helping a lecturer analyze and summarize health metrics data from ${groupContextLabel} for academic research purposes.
 
-GROUP DATA:
+IMPORTANT: Do NOT use LaTeX formulas, mathematical notation (like $\\bar{x}$), or complex symbols. Use standard text (e.g., "average", "mean") and plain Markdown instead.
+
+DATASET SUMMARY:
 ${groupDataContext}
 
 Please provide a comprehensive summary and analysis that includes:
-1. **Overview**: General health profile of the group
-2. **Key Statistics**: Average BMI, BMR, TEE, and activity levels with ranges
+1. **Overview**: General health profile of the dataset
+2. **Key Statistics**: Average BMI, BMR, TEE, and activity levels with ranges across all groups
 3. **Distribution Analysis**: Breakdown of BMI categories and activity levels
 4. **Trends & Patterns**: Notable patterns or trends in the data
-5. **Research Insights**: Observations relevant for health research studies
-6. **Recommendations**: Suggestions for further data collection or analysis if applicable
+5. **Cross-Group Insights**: If multiple groups are present, identify differences or similarities
+6. **Research Insights**: Observations relevant for health research studies
+7. **Recommendations**: Suggestions for further data collection or analysis if applicable
 
 Format your response in a clear, structured manner suitable for research documentation.`;
     }
@@ -178,8 +189,9 @@ Format your response in a clear, structured manner suitable for research documen
     res.json({ 
       response,
       groupInfo: {
-        groupId,
-        memberCount: groupMembers.length,
+        groupIds: targetGroupIds,
+        groupNames,
+        memberCount: allMembers.length,
         metricsCount: groupMetrics.length,
         analysisType: customPrompt ? "custom" : analysisType,
       }
