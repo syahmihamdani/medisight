@@ -480,7 +480,7 @@ export function UserDashboard({
       {/* Welcome Header */}
       <div className="mb-8">
         <h1 className="text-3xl mb-2">
-          Welcome back, {userName}! 👋
+          Welcome back, {userName}!
         </h1>
         <p className="text-gray-600">
           Track your health metrics and monitor your progress

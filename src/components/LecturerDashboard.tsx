@@ -294,8 +294,10 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
       <div className="mb-10">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="animate-in slide-in-from-left duration-700">
-            <h1 className="text-3xl mb-2 flex items-center gap-3">
-              <span className="text-4xl">🎓</span>
+            <h1 
+              className="text-3xl text-gray-900 mb-2 flex items-center gap-3"
+              style={{ fontWeight: 600 }}
+            >
               Welcome back, {userName}!
             </h1>
             <p className="text-gray-600 flex items-center gap-2 mb-4">
