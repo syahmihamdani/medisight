@@ -196,8 +196,6 @@ export function RecommendationsPage({ onNavigate }: RecommendationsPageProps) {
 
                 {/* PAL Insight — prefer localStorage metrics for real-time accuracy */}
                 {(() => {
-                  // Use local (dashboard) metrics if available — they reflect the latest
-                  // calculation even before the auto-save has propagated to the backend.
                   const effectiveTee = localMetrics?.tee ?? data.status.tee;
                   const effectiveBmr = localMetrics?.bmr ?? data.status.bmr;
                   const pal = effectiveTee / effectiveBmr;

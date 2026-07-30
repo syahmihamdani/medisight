@@ -7,11 +7,20 @@ import { Badge } from './ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
-import { Users, Download, Plus, BarChart3, User, Home, TrendingUp, Lightbulb, Heart, Pencil, Trash2 } from 'lucide-react';
+import { Users, Download, Plus, BarChart3, User, Home, TrendingUp, Lightbulb, Heart, Pencil, Trash2, ChevronDown, Activity, Clock, Zap } from 'lucide-react';
 import { BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { api, GroupMemberWithMetrics, LecturerGroupSummary } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { GroupAnalysisAI } from './GroupAnalysisAI';
+
+type ActivityLogEntry = {
+  activityName: string;
+  category: string;
+  mets: number;
+  durationMinutes: number;
+  frequency: string;
+  timesPerWeek: number;
+};
 
 type StudentRow = {
   id: string;
@@ -23,6 +32,9 @@ type StudentRow = {
   tee?: number;
   status: string;
   activity: string;
+  activityCalories?: number;
+  activityLogs: ActivityLogEntry[];
+  weightKg?: number;
   group: string;
 };
 
@@ -39,18 +51,35 @@ const mapMembersToStudents = (
   members: GroupMemberWithMetrics[],
   groupName: string,
 ): StudentRow[] =>
-  members.map((member) => ({
-    id: member.user_id.toString(),
-    name: member.name,
-    email: member.email,
-    age: member.metrics?.age,
-    bmi: member.metrics?.bmi ? Number(member.metrics.bmi) : undefined,
-    bmr: member.metrics?.bmr ? Number(member.metrics.bmr) : undefined,
-    tee: member.metrics?.tee ? Number(member.metrics.tee) : undefined,
-    status: member.metrics?.bmi_category ?? 'No data',
-    activity: formatActivityLabel(member.metrics?.activity_level),
-    group: groupName,
-  }));
+  members.map((member) => {
+    const rawLogs = member.metrics?.activity_logs;
+    const logs: ActivityLogEntry[] = Array.isArray(rawLogs)
+      ? rawLogs.map((log: any) => ({
+          activityName: log.activityName ?? 'Unknown',
+          category: log.category ?? '',
+          mets: Number(log.mets) || 0,
+          durationMinutes: Number(log.durationMinutes) || 0,
+          frequency: log.frequency ?? 'once',
+          timesPerWeek: Number(log.timesPerWeek) || 1,
+        }))
+      : [];
+
+    return {
+      id: member.user_id.toString(),
+      name: member.name,
+      email: member.email,
+      age: member.metrics?.age,
+      bmi: member.metrics?.bmi ? Number(member.metrics.bmi) : undefined,
+      bmr: member.metrics?.bmr ? Number(member.metrics.bmr) : undefined,
+      tee: member.metrics?.tee ? Number(member.metrics.tee) : undefined,
+      status: member.metrics?.bmi_category ?? 'No data',
+      activity: formatActivityLabel(member.metrics?.activity_level),
+      activityCalories: member.metrics?.activity_calories ? Number(member.metrics.activity_calories) : undefined,
+      activityLogs: logs,
+      weightKg: member.metrics?.weight_kg ? Number(member.metrics.weight_kg) : undefined,
+      group: groupName,
+    };
+  });
 
 interface LecturerDashboardProps {
   activeTab: 'overview' | 'students' | 'groups' | 'ai-analysis';
@@ -73,6 +102,7 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
   const [editingGroup, setEditingGroup] = useState<LecturerGroupSummary | null>(null);
   const [showEditGroupDialog, setShowEditGroupDialog] = useState(false);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [expandedStudent, setExpandedStudent] = useState<string | null>(null);
 
   const ensureGroupMembers = useCallback(
     async (groupId: number) => {
@@ -485,29 +515,107 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
                     </TableHeader>
                     <TableBody>
                       {students.map((student) => (
-                        <TableRow key={student.id}>
-                          <TableCell className="font-medium">{student.id}</TableCell>
-                          <TableCell>{student.name}</TableCell>
-                          <TableCell className="text-sm">{student.group}</TableCell>
-                          <TableCell>{student.age ?? '—'}</TableCell>
-                          <TableCell>{student.bmi ?? '—'}</TableCell>
-                          <TableCell>{student.bmr ?? '—'}</TableCell>
-                          <TableCell>{student.tee ?? '—'}</TableCell>
-                          <TableCell>
-                            <Badge
-                              className={`
-                                ${student.status === 'Normal' ? 'bg-green-500' :
-                                  student.status === 'Overweight' ? 'bg-orange-500' :
-                                    student.status === 'Obese' ? 'bg-red-500' :
-                                      'bg-yellow-500'} 
-                                text-white border-0
-                              `}
-                            >
-                              {student.status}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>{student.activity}</TableCell>
-                        </TableRow>
+                        <>
+                          <TableRow
+                            key={student.id}
+                            className={`cursor-pointer hover:bg-[#4FC3F7]/5 transition-colors ${expandedStudent === student.id ? 'bg-[#4FC3F7]/5' : ''}`}
+                            onClick={() => setExpandedStudent(expandedStudent === student.id ? null : student.id)}
+                          >
+                            <TableCell className="font-medium">{student.id}</TableCell>
+                            <TableCell>
+                              <div className="flex items-center gap-2">
+                                <span>{student.name}</span>
+                                {student.activityLogs.length > 0 && (
+                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-[#4FC3F7] border-[#4FC3F7]/30">
+                                    {student.activityLogs.length} activities
+                                  </Badge>
+                                )}
+                                <ChevronDown className={`w-3.5 h-3.5 text-gray-400 transition-transform duration-200 ${expandedStudent === student.id ? 'rotate-180' : ''}`} />
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-sm">{student.group}</TableCell>
+                            <TableCell>{student.age ?? '—'}</TableCell>
+                            <TableCell>{student.bmi ?? '—'}</TableCell>
+                            <TableCell>{student.bmr ?? '—'}</TableCell>
+                            <TableCell>{student.tee ?? '—'}</TableCell>
+                            <TableCell>
+                              <Badge
+                                className={`
+                                  ${student.status === 'Normal' ? 'bg-green-500' :
+                                    student.status === 'Overweight' ? 'bg-orange-500' :
+                                      student.status === 'Obese' ? 'bg-red-500' :
+                                        'bg-yellow-500'} 
+                                  text-white border-0
+                                `}
+                              >
+                                {student.status}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>{student.activity}</TableCell>
+                          </TableRow>
+                          {expandedStudent === student.id && (
+                            <TableRow key={`${student.id}-details`}>
+                              <TableCell colSpan={9} className="p-0">
+                                <div className="bg-gradient-to-r from-[#4FC3F7]/5 to-[#A5D6A7]/5 border-t border-b border-[#4FC3F7]/10 px-6 py-4 animate-in fade-in slide-in-from-top-2 duration-200">
+                                  <div className="flex items-center gap-2 mb-3">
+                                    <Activity className="w-4 h-4 text-[#4FC3F7]" />
+                                    <h4 className="text-sm font-semibold text-gray-700">Activity Log — {student.name}</h4>
+                                    {student.activityCalories != null && (
+                                      <Badge className="bg-[#A5D6A7] text-white border-0 text-xs ml-auto">
+                                        <Zap className="w-3 h-3 mr-1" />
+                                        {Math.round(student.activityCalories)} kcal/day from activities
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  {student.activityLogs.length === 0 ? (
+                                    <p className="text-sm text-gray-400 italic">No activities logged yet.</p>
+                                  ) : (
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                      {student.activityLogs.map((log, idx) => {
+                                        const weeklyCalories = student.weightKg
+                                          ? Math.round(log.mets * student.weightKg * (log.durationMinutes / 60) * log.timesPerWeek)
+                                          : null;
+                                        return (
+                                          <div
+                                            key={idx}
+                                            className="flex items-start gap-3 p-3 bg-white rounded-lg border border-gray-100 shadow-sm"
+                                          >
+                                            <div className="flex-1 min-w-0">
+                                              <p className="text-sm font-medium text-gray-800 truncate">{log.activityName}</p>
+                                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-gray-500">
+                                                <span className="flex items-center gap-1">
+                                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0">{log.category}</Badge>
+                                                </span>
+                                                <span className="flex items-center gap-1">
+                                                  <Clock className="w-3 h-3" />
+                                                  {log.durationMinutes} min
+                                                </span>
+                                                <span>
+                                                  {log.frequency === 'daily'
+                                                    ? 'Daily (7×/wk)'
+                                                    : log.timesPerWeek > 1
+                                                    ? `${log.timesPerWeek}×/wk`
+                                                    : 'Once/wk'}
+                                                </span>
+                                                <span className="text-[#4FC3F7] font-medium">{log.mets} METs</span>
+                                                {weeklyCalories != null && (
+                                                  <span className="flex items-center gap-1 text-[#A5D6A7] font-medium">
+                                                    <Zap className="w-3 h-3" />
+                                                    {weeklyCalories} kcal/wk
+                                                  </span>
+                                                )}
+                                              </div>
+                                            </div>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          )}
+                        </>
                       ))}
                     </TableBody>
                   </Table>

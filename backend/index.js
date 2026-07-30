@@ -19,6 +19,17 @@ app.use(
 );
 app.use(express.json({ limit: "1mb" }));
 
+import pool from "./db/db.js";
+
+// Auto-migrate numeric columns in health_metrics if needed
+pool.query(`
+  ALTER TABLE health_metrics ALTER COLUMN height_cm TYPE NUMERIC(8,2);
+  ALTER TABLE health_metrics ALTER COLUMN weight_kg TYPE NUMERIC(8,2);
+  ALTER TABLE health_metrics ALTER COLUMN bmi TYPE NUMERIC(8,2);
+  ALTER TABLE health_metrics ALTER COLUMN bmr TYPE NUMERIC(8,2);
+  ALTER TABLE health_metrics ALTER COLUMN tee TYPE NUMERIC(8,2);
+`).catch((err) => console.log("DB migration note:", err.message));
+
 app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
 });

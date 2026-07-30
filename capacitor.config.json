@@ -1,0 +1,14 @@
+{
+  "appId": "com.medisight.app",
+  "appName": "Medisight",
+  "webDir": "build",
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 0,
+      "launchAutoHide": true,
+      "launchFadeOutDuration": 0,
+      "backgroundColor": "#FFFFFF",
+      "showSpinner": false
+    }
+  }
+}

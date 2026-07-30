@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { SplashScreen as NativeSplashScreen } from "@capacitor/splash-screen";
+import { SplashScreen } from "./components/SplashScreen";
 import { LoginPage } from "./components/LoginPage";
 import { UserDashboard } from "./components/UserDashboard";
 import { RecommendationsPage } from "./components/RecommendationsPage";
@@ -15,6 +17,8 @@ import {
   LogOut,
   Users,
   HeartPulse,
+  Menu,
+  X,
 } from "lucide-react";
 import { useAuth } from "./context/AuthContext";
 
@@ -24,7 +28,20 @@ type LecturerPage = "overview" | "students" | "groups" | "ai-analysis";
 export default function App() {
   const [currentPage, setCurrentPage] = useState<UserPage>("dashboard");
   const [lecturerPage, setLecturerPage] = useState<LecturerPage>("overview");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
   const { user, logout, loading } = useAuth();
+
+  useEffect(() => {
+    // Hide native splash screen immediately when React loads
+    NativeSplashScreen.hide().catch(() => {});
+
+    // Show full custom React splash screen for 1.8 seconds for a smooth branded entrance
+    const timer = setTimeout(() => {
+      setShowSplash(false);
+    }, 1800);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     if (!user) {
@@ -37,12 +54,8 @@ export default function App() {
     setCurrentPage(page);
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p className="text-gray-500">Loading...</p>
-      </div>
-    );
+  if (loading || showSplash) {
+    return <SplashScreen />;
   }
 
   if (!user) {
@@ -198,142 +211,171 @@ export default function App() {
               </nav>
             )}
 
-            {/* Logout */}
+            {/* Logout (desktop) */}
             <Button
               variant="outline"
               onClick={() => {
-                // Clear session-specific health data on logout
                 localStorage.removeItem('medisight_form_data');
                 localStorage.removeItem('medisight_activity_logs');
                 localStorage.removeItem('medisight_metrics');
                 logout();
                 setCurrentPage("dashboard");
               }}
-              className="text-gray-600 hover:text-red-600 hover:border-red-600 px-3 sm:px-4"
+              className="hidden md:flex text-gray-600 hover:text-red-600 hover:border-red-600 px-3 sm:px-4"
             >
               <LogOut className="w-4 h-4 sm:mr-2" />
               <span className="hidden sm:inline">Logout</span>
             </Button>
+
+            {/* Hamburger button (mobile only) */}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="md:hidden text-gray-600 p-2"
+              aria-label="Toggle menu"
+            >
+              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            </Button>
           </div>
 
-          {/* Mobile Navigation for Users */}
-          {userRole === "user" && (
-            <nav className="md:hidden grid grid-cols-2 gap-2 mt-4 pb-2">
-              <Button
-                variant={currentPage === "dashboard" ? "default" : "ghost"}
-                onClick={() => setCurrentPage("dashboard")}
-                className={`justify-start transition-all duration-200 ${
-                  currentPage === "dashboard"
-                    ? "bg-[#4FC3F7] text-white shadow-md"
-                    : "text-gray-600 hover:bg-gray-100"
-                }`}
-                size="sm"
-              >
-                <Home className="w-4 h-4 mr-2 flex-shrink-0" />
-                <span className="truncate">Dashboard</span>
-              </Button>
-              <Button
-                variant={
-                  currentPage === "recommendations" ? "default" : "ghost"
-                }
-                onClick={() => setCurrentPage("recommendations")}
-                className={`justify-start transition-all duration-200 ${
-                  currentPage === "recommendations"
-                    ? "bg-[#4FC3F7] text-white shadow-md"
-                    : "text-gray-600 hover:bg-gray-100"
-                }`}
-                size="sm"
-              >
-                <Lightbulb className="w-4 h-4 mr-2 flex-shrink-0" />
-                <span className="truncate">Tips</span>
-              </Button>
-              <Button
-                variant={
-                  currentPage === "ai-assistant" ? "default" : "ghost"
-                }
-                onClick={() => setCurrentPage("ai-assistant")}
-                className={`justify-start transition-all duration-200 ${
-                  currentPage === "ai-assistant"
-                    ? "bg-[#4FC3F7] text-white shadow-md"
-                    : "text-gray-600 hover:bg-gray-100"
-                }`}
-                size="sm"
-              >
-                <Heart className="w-4 h-4 mr-2 flex-shrink-0" />
-                <span className="truncate">AI Assistant</span>
-              </Button>
-              <Button
-                variant={currentPage === "history" ? "default" : "ghost"}
-                onClick={() => setCurrentPage("history")}
-                className={`justify-start transition-all duration-200 ${
-                  currentPage === "history"
-                    ? "bg-[#4FC3F7] text-white shadow-md"
-                    : "text-gray-600 hover:bg-gray-100"
-                }`}
-                size="sm"
-              >
-                <TrendingUp className="w-4 h-4 mr-2 flex-shrink-0" />
-                <span className="truncate">History</span>
-              </Button>
-            </nav>
-          )}
+          {/* Mobile Dropdown Menu */}
+          {mobileMenuOpen && (
+            <div className="md:hidden border-t border-gray-100 mt-3 pt-3 pb-2 animate-in slide-in-from-top-2 duration-200">
+              {userRole === "user" && (
+                <nav className="flex flex-col gap-1">
+                  <Button
+                    variant={currentPage === "dashboard" ? "default" : "ghost"}
+                    onClick={() => { setCurrentPage("dashboard"); setMobileMenuOpen(false); }}
+                    className={`justify-start transition-all duration-200 ${
+                      currentPage === "dashboard"
+                        ? "bg-[#4FC3F7] text-white shadow-md"
+                        : "text-gray-600 hover:bg-gray-100"
+                    }`}
+                    size="sm"
+                  >
+                    <Home className="w-4 h-4 mr-2 flex-shrink-0" />
+                    Dashboard
+                  </Button>
+                  <Button
+                    variant={currentPage === "recommendations" ? "default" : "ghost"}
+                    onClick={() => { setCurrentPage("recommendations"); setMobileMenuOpen(false); }}
+                    className={`justify-start transition-all duration-200 ${
+                      currentPage === "recommendations"
+                        ? "bg-[#4FC3F7] text-white shadow-md"
+                        : "text-gray-600 hover:bg-gray-100"
+                    }`}
+                    size="sm"
+                  >
+                    <Lightbulb className="w-4 h-4 mr-2 flex-shrink-0" />
+                    Recommendations
+                  </Button>
+                  <Button
+                    variant={currentPage === "ai-assistant" ? "default" : "ghost"}
+                    onClick={() => { setCurrentPage("ai-assistant"); setMobileMenuOpen(false); }}
+                    className={`justify-start transition-all duration-200 ${
+                      currentPage === "ai-assistant"
+                        ? "bg-[#4FC3F7] text-white shadow-md"
+                        : "text-gray-600 hover:bg-gray-100"
+                    }`}
+                    size="sm"
+                  >
+                    <Heart className="w-4 h-4 mr-2 flex-shrink-0" />
+                    AI Assistant
+                  </Button>
+                  <Button
+                    variant={currentPage === "history" ? "default" : "ghost"}
+                    onClick={() => { setCurrentPage("history"); setMobileMenuOpen(false); }}
+                    className={`justify-start transition-all duration-200 ${
+                      currentPage === "history"
+                        ? "bg-[#4FC3F7] text-white shadow-md"
+                        : "text-gray-600 hover:bg-gray-100"
+                    }`}
+                    size="sm"
+                  >
+                    <TrendingUp className="w-4 h-4 mr-2 flex-shrink-0" />
+                    My History
+                  </Button>
+                </nav>
+              )}
 
-          {/* Mobile Navigation for Lecturers */}
-          {userRole === "lecturer" && (
-            <nav className="md:hidden grid grid-cols-2 gap-2 mt-4 pb-2">
-              <Button
-                variant={lecturerPage === "overview" ? "default" : "ghost"}
-                onClick={() => setLecturerPage("overview")}
-                className={`justify-start transition-all duration-200 ${
-                  lecturerPage === "overview"
-                    ? "bg-[#4FC3F7] text-white shadow-md"
-                    : "text-gray-600 hover:bg-gray-100"
-                }`}
-                size="sm"
-              >
-                <Home className="w-4 h-4 mr-2 flex-shrink-0" />
-                <span className="truncate">Overview</span>
-              </Button>
-              <Button
-                variant={lecturerPage === "students" ? "default" : "ghost"}
-                onClick={() => setLecturerPage("students")}
-                className={`justify-start transition-all duration-200 ${
-                  lecturerPage === "students"
-                    ? "bg-[#4FC3F7] text-white shadow-md"
-                    : "text-gray-600 hover:bg-gray-100"
-                }`}
-                size="sm"
-              >
-                <TrendingUp className="w-4 h-4 mr-2 flex-shrink-0" />
-                <span className="truncate">Students</span>
-              </Button>
-              <Button
-                variant={lecturerPage === "groups" ? "default" : "ghost"}
-                onClick={() => setLecturerPage("groups")}
-                className={`justify-start transition-all duration-200 ${
-                  lecturerPage === "groups"
-                    ? "bg-[#4FC3F7] text-white shadow-md"
-                    : "text-gray-600 hover:bg-gray-100"
-                }`}
-                size="sm"
-              >
-                <Users className="w-4 h-4 mr-2 flex-shrink-0" />
-                <span className="truncate">Groups</span>
-              </Button>
-              <Button
-                variant={lecturerPage === "ai-analysis" ? "default" : "ghost"}
-                onClick={() => setLecturerPage("ai-analysis")}
-                className={`justify-start transition-all duration-200 ${
-                  lecturerPage === "ai-analysis"
-                    ? "bg-[#4FC3F7] text-white shadow-md"
-                    : "text-gray-500 hover:bg-gray-100"
-                }`}
-                size="sm"
-              >
-                <Heart className="w-4 h-4 mr-2 flex-shrink-0" />
-                <span className="truncate">AI Analysis</span>
-              </Button>
-            </nav>
+              {userRole === "lecturer" && (
+                <nav className="flex flex-col gap-1">
+                  <Button
+                    variant={lecturerPage === "overview" ? "default" : "ghost"}
+                    onClick={() => { setLecturerPage("overview"); setMobileMenuOpen(false); }}
+                    className={`justify-start transition-all duration-200 ${
+                      lecturerPage === "overview"
+                        ? "bg-[#4FC3F7] text-white shadow-md"
+                        : "text-gray-600 hover:bg-gray-100"
+                    }`}
+                    size="sm"
+                  >
+                    <Home className="w-4 h-4 mr-2 flex-shrink-0" />
+                    Overview
+                  </Button>
+                  <Button
+                    variant={lecturerPage === "students" ? "default" : "ghost"}
+                    onClick={() => { setLecturerPage("students"); setMobileMenuOpen(false); }}
+                    className={`justify-start transition-all duration-200 ${
+                      lecturerPage === "students"
+                        ? "bg-[#4FC3F7] text-white shadow-md"
+                        : "text-gray-600 hover:bg-gray-100"
+                    }`}
+                    size="sm"
+                  >
+                    <TrendingUp className="w-4 h-4 mr-2 flex-shrink-0" />
+                    Students
+                  </Button>
+                  <Button
+                    variant={lecturerPage === "groups" ? "default" : "ghost"}
+                    onClick={() => { setLecturerPage("groups"); setMobileMenuOpen(false); }}
+                    className={`justify-start transition-all duration-200 ${
+                      lecturerPage === "groups"
+                        ? "bg-[#4FC3F7] text-white shadow-md"
+                        : "text-gray-600 hover:bg-gray-100"
+                    }`}
+                    size="sm"
+                  >
+                    <Users className="w-4 h-4 mr-2 flex-shrink-0" />
+                    Groups
+                  </Button>
+                  <Button
+                    variant={lecturerPage === "ai-analysis" ? "default" : "ghost"}
+                    onClick={() => { setLecturerPage("ai-analysis"); setMobileMenuOpen(false); }}
+                    className={`justify-start transition-all duration-200 ${
+                      lecturerPage === "ai-analysis"
+                        ? "bg-[#4FC3F7] text-white shadow-md"
+                        : "text-gray-600 hover:bg-gray-100"
+                    }`}
+                    size="sm"
+                  >
+                    <Heart className="w-4 h-4 mr-2 flex-shrink-0" />
+                    AI Analysis
+                  </Button>
+                </nav>
+              )}
+
+              {/* Mobile logout */}
+              <div className="border-t border-gray-100 mt-2 pt-2">
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    localStorage.removeItem('medisight_form_data');
+                    localStorage.removeItem('medisight_activity_logs');
+                    localStorage.removeItem('medisight_metrics');
+                    logout();
+                    setCurrentPage("dashboard");
+                    setMobileMenuOpen(false);
+                  }}
+                  className="w-full justify-start text-red-500 hover:text-red-600 hover:bg-red-50"
+                  size="sm"
+                >
+                  <LogOut className="w-4 h-4 mr-2 flex-shrink-0" />
+                  Logout
+                </Button>
+              </div>
+            </div>
           )}
         </div>
       </header>

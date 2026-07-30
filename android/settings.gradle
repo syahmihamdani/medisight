@@ -1,0 +1,22 @@
+rootProject.name = 'android'
+
+include ':app'
+
+// Capacitor: Include the Capacitor Android library
+def capacitorAndroidDir = file('../node_modules/@capacitor/android/capacitor')
+if (capacitorAndroidDir.exists()) {
+    include ':capacitor-android'
+    project(':capacitor-android').projectDir = capacitorAndroidDir
+}
+
+// Capacitor: Include any Cordova plugins if they have been generated
+def cordovaPluginsDir = file('capacitor-cordova-android-plugins')
+if (cordovaPluginsDir.exists()) {
+    include ':capacitor-cordova-android-plugins'
+    project(':capacitor-cordova-android-plugins').projectDir = cordovaPluginsDir
+}
+
+// Capacitor: Apply any additional settings from the generated file
+if (file('capacitor.settings.gradle').exists()) {
+    apply from: 'capacitor.settings.gradle'
+}

@@ -45,7 +45,6 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
         if (err instanceof Error) {
           setError(err.message);
           if (err.message.includes("Session expired")) {
-            // Optional: logout() could be called here if passed as prop or via context
             console.error("Session expired on HistoryPage");
           }
         } else {
@@ -81,7 +80,7 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
         tee: metric.tee,
         activity: levelMap[metric.activity_level] || metric.activity_level,
         status: metric.bmi_category,
-        rawDate: metric.recorded_at, // Add raw ISO date for accurate filtering
+        rawDate: metric.recorded_at,
       }));
 
       return combined;
@@ -91,14 +90,13 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
 
   const filteredData = useMemo(() => {
     return formattedHistory.filter((record) => {
-      const recordDate = record.rawDate.split('T')[0]; // Get YYYY-MM-DD part
+      const recordDate = record.rawDate.split('T')[0];
       if (startDate && recordDate < startDate) return false;
       if (endDate && recordDate > endDate) return false;
       return true;
     });
   }, [formattedHistory, startDate, endDate]);
 
-  // Reset pagination when searching
   useEffect(() => {
     setCurrentPage(1);
   }, [startDate, endDate]);
@@ -110,11 +108,10 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
   }, [filteredData, currentPage]);
 
   const chartData = useMemo(() => {
-    // Sort oldest to newest for chronological chart display
     return [...filteredData]
-      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-      .map((item) => {
-        const dateObj = new Date(item.date);
+      .reverse()
+      .map(item => {
+        const dateObj = new Date(item.rawDate);
         return {
           date: item.date,
           displayDate: dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
@@ -128,13 +125,11 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
   const latestBMI = formattedHistory[0]?.bmi ?? 0;
   const previousBMI = formattedHistory[1]?.bmi ?? latestBMI;
   const bmiChange = latestBMI - previousBMI;
-  const isImproving = bmiChange < 0;
 
   const hasData = formattedHistory.length > 0;
 
   return (
     <div className="p-4 md:p-8 max-w-7xl mx-auto animate-in fade-in duration-500">
-      {/* Header */}
       <div className="mb-10">
         <Button
           variant="ghost"
