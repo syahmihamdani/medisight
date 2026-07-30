@@ -6,6 +6,8 @@ import {
   handleRegister,
   handleLogin,
   handleGetProfile,
+  handleVerifyIdentity,
+  handleResetPassword,
 } from "../controllers/userController.js";
 import { verifyToken } from "../middleware/authMiddleware.js";
 
@@ -14,6 +16,8 @@ const router = express.Router();
 // Public
 router.post("/register", handleRegister);
 router.post("/login", handleLogin);
+router.post("/verify-identity", handleVerifyIdentity);
+router.post("/reset-password", handleResetPassword);
 
 // Protected
 router.get("/me", verifyToken, handleGetProfile);

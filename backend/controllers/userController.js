@@ -6,6 +6,7 @@ import {
   getUserByEmail,
   createUser,
   deleteUser,
+  updateUserPassword,
 } from "../models/userModel.js";
 
 import { JWT_SECRET } from "../config/env.js";
@@ -103,5 +104,50 @@ export async function handleGetProfile(req, res) {
     });
   } catch (error) {
     res.status(500).json({ error: error.message });
+  }
+}
+
+// VERIFY IDENTITY (forgot password step 1)
+export async function handleVerifyIdentity(req, res) {
+  try {
+    const { email, name } = req.body;
+    if (!email || !name) {
+      return res.status(400).json({ message: "Email and name are required" });
+    }
+
+    const user = await getUserByEmail(email);
+    if (!user || user.name.toLowerCase() !== name.toLowerCase()) {
+      return res.status(404).json({ message: "No account matches that email and name combination" });
+    }
+
+    res.json({ message: "Identity verified", verified: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+// RESET PASSWORD (forgot password step 2)
+export async function handleResetPassword(req, res) {
+  try {
+    const { email, name, newPassword } = req.body;
+    if (!email || !name || !newPassword) {
+      return res.status(400).json({ message: "Email, name, and new password are required" });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({ message: "Password must be at least 6 characters" });
+    }
+
+    const user = await getUserByEmail(email);
+    if (!user || user.name.toLowerCase() !== name.toLowerCase()) {
+      return res.status(404).json({ message: "No account matches that email and name combination" });
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    await updateUserPassword(email, hashedPassword);
+
+    res.json({ message: "Password reset successfully" });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 }

@@ -85,6 +85,16 @@ export const api = {
       method: "POST",
       body: payload,
     }),
+  verifyIdentity: (email: string, name: string) =>
+    request<{ message: string; verified: boolean }>("/api/users/verify-identity", {
+      method: "POST",
+      body: { email, name },
+    }),
+  resetPassword: (email: string, name: string, newPassword: string) =>
+    request<{ message: string }>("/api/users/reset-password", {
+      method: "POST",
+      body: { email, name, newPassword },
+    }),
   getProfile: (token: string) =>
     request<{ user: { id: number; name: string; email: string; role: "user" | "lecturer" } }>(
       "/api/users/me",

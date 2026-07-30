@@ -28,6 +28,14 @@ export async function deleteUser(id) {
   return result.rows[0];
 }
 
+export async function updateUserPassword(email, newPasswordHash) {
+  const result = await pool.query(
+    "UPDATE users SET password_hash = $1 WHERE email = $2 RETURNING user_id, name, email, role",
+    [newPasswordHash, email]
+  );
+  return result.rows[0];
+}
+
 export async function getUsersByIds(ids = []) {
   if (ids.length === 0) return [];
   const result = await pool.query(

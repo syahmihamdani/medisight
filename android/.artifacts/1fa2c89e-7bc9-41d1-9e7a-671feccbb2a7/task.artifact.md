@@ -1,0 +1,3 @@
+- [ ] Modify `app/build.gradle` to add existence checks for Capacitor projects and scripts
+- [ ] Verify fix by running Gradle sync/help
+- [ ] Create walkthrough artifact
