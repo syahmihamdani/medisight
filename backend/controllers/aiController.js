@@ -4,7 +4,34 @@ import { getGroupMembers, getGroupById } from "../models/groupModel.js";
 import { getLatestMetricsForUsers } from "../models/metricModel.js";
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-const model = genAI.getGenerativeModel({ model: "gemini-flash-latest" });
+
+const CANDIDATE_MODELS = [
+  process.env.GEMINI_MODEL,
+  "gemini-flash-lite-latest",
+  "gemini-3.5-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-flash-latest",
+].filter(Boolean);
+
+/**
+ * Generate content with automatic model fallback to handle 503 high demand or retired models.
+ */
+async function generateContentWithFallback(prompt) {
+  let lastError = null;
+
+  for (const modelName of CANDIDATE_MODELS) {
+    try {
+      const model = genAI.getGenerativeModel({ model: modelName });
+      const result = await model.generateContent(prompt);
+      return result.response.text();
+    } catch (err) {
+      console.warn(`[Gemini] Model ${modelName} failed (${err.message}). Trying next fallback...`);
+      lastError = err;
+    }
+  }
+
+  throw lastError || new Error("All Gemini models failed to generate content.");
+}
 
 /**
  * Handle user health questions based on their calculated metrics
@@ -53,7 +80,7 @@ export async function handleUserHealthQuestion(req, res) {
     }
 
     // Create prompt for health questions
-    const systemPrompt = `You are a helpful health assistant for MediSight, a health metrics tracking platform. 
+    const systemPrompt = `You are a helpful health assistant for Physimetric, a health metrics tracking platform. 
 You provide personalized health advice based on the user's calculated health metrics including BMI, BMR, TEE, and activity levels.
 
 IMPORTANT GUIDELINES:
@@ -72,8 +99,7 @@ User's Question: ${question.trim()}
 
 Please provide a helpful, personalized response based on the user's health metrics.`;
 
-    const result = await model.generateContent(systemPrompt);
-    const response = result.response.text();
+    const response = await generateContentWithFallback(systemPrompt);
 
     res.json({ 
       response,
@@ -87,9 +113,13 @@ Please provide a helpful, personalized response based on the user's health metri
     });
   } catch (error) {
     console.error("Error in handleUserHealthQuestion:", error);
+    const isOverloaded = error.message?.includes("503") || error.message?.includes("high demand") || error.message?.includes("429");
+    const friendlyMessage = isOverloaded
+      ? "Layanan asisten AI sedang mengalami lonjakan antrean dari Google. Silakan coba kirim kembali dalam beberapa saat."
+      : error.message;
     res.status(500).json({ 
       error: "Failed to process health question",
-      message: error.message 
+      message: friendlyMessage 
     });
   }
 }
@@ -183,8 +213,7 @@ Please provide a comprehensive summary and analysis that includes:
 Format your response in a clear, structured manner suitable for research documentation.`;
     }
 
-    const result = await model.generateContent(systemPrompt);
-    const response = result.response.text();
+    const response = await generateContentWithFallback(systemPrompt);
 
     res.json({ 
       response,
@@ -198,9 +227,13 @@ Format your response in a clear, structured manner suitable for research documen
     });
   } catch (error) {
     console.error("Error in handleLecturerGroupAnalysis:", error);
+    const isOverloaded = error.message?.includes("503") || error.message?.includes("high demand") || error.message?.includes("429");
+    const friendlyMessage = isOverloaded
+      ? "Layanan analisis AI sedang mengalami lonjakan antrean dari Google. Silakan coba kirim kembali dalam beberapa saat."
+      : error.message;
     res.status(500).json({ 
       error: "Failed to analyze group data",
-      message: error.message 
+      message: friendlyMessage 
     });
   }
 }
