@@ -8,6 +8,8 @@ import {
   handleGetProfile,
   handleVerifyIdentity,
   handleResetPassword,
+  handleVerifyOtp,
+  handleResendOtp,
 } from "../controllers/userController.js";
 import { verifyToken } from "../middleware/authMiddleware.js";
 
@@ -18,6 +20,8 @@ router.post("/register", handleRegister);
 router.post("/login", handleLogin);
 router.post("/verify-identity", handleVerifyIdentity);
 router.post("/reset-password", handleResetPassword);
+router.post("/verify-otp", handleVerifyOtp);
+router.post("/resend-otp", handleResendOtp);
 
 // Protected
 router.get("/me", verifyToken, handleGetProfile);

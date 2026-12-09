@@ -30,9 +30,10 @@ type AuthContextShape = {
 };
 
 const AuthContext = createContext<AuthContextShape | undefined>(undefined);
-const STORAGE_KEY = "medisight_auth";
+const STORAGE_KEY = "physimetric_auth";
+const FALLBACK_STORAGE_KEY = "medisight_auth";
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
+export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -41,6 +42,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
     setToken(null);
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(FALLBACK_STORAGE_KEY);
   }, []);
 
   const login = useCallback((payload: AuthPayload) => {
@@ -52,7 +54,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const initAuth = async () => {
       try {
-        const stored = localStorage.getItem(STORAGE_KEY);
+        const stored = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(FALLBACK_STORAGE_KEY);
         if (stored) {
           const parsed = JSON.parse(stored);
           setToken(parsed.token);
@@ -75,6 +77,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     };
     initAuth();
+  }, [logout]);
+
+  useEffect(() => {
+    const handleExpired = () => {
+      logout();
+    };
+    window.addEventListener("auth-expired", handleExpired);
+    return () => window.removeEventListener("auth-expired", handleExpired);
   }, [logout]);
 
   const refreshProfile = useCallback(async () => {

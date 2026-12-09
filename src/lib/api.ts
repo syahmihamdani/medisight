@@ -13,10 +13,6 @@ async function request<T>(
   path: string,
   { method = "GET", token, body, signal }: RequestOptions = {},
 ): Promise<T> {
-  if (typeof navigator !== "undefined" && !navigator.onLine) {
-    throw new Error("Network unavailable. Please check your internet connection.");
-  }
-
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
@@ -26,16 +22,19 @@ async function request<T>(
   }
 
   let response: Response;
+  const targetUrl = `${API_BASE_URL}${path}`;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    response = await fetch(targetUrl, {
       method,
       headers,
       body: body ? JSON.stringify(body) : undefined,
       signal,
     });
-  } catch (error) {
+  } catch (error: any) {
+    const detail = error instanceof Error ? error.message : String(error);
+    console.error(`Fetch failed for ${targetUrl}:`, detail);
     throw new Error(
-      "Unable to reach the backend service. Please verify your connection and try again.",
+      `Unable to reach backend service at ${API_BASE_URL} (${detail}).`,
     );
   }
 
@@ -48,7 +47,9 @@ async function request<T>(
 
   if (!response.ok) {
     console.error(`Request to ${path} failed:`, data);
-    if (response.status === 401 || response.status === 403) {
+    // Only trigger session expiration for authenticated requests with a token (excluding login/register)
+    if ((response.status === 401 || response.status === 403) && token && path !== "/api/users/login") {
+      window.dispatchEvent(new Event("auth-expired"));
       throw new Error("Session expired. Please log in again.");
     }
     const message =
@@ -81,7 +82,7 @@ export const api = {
     password: string;
     role: "user" | "lecturer";
   }) =>
-    request<{ user: any; message: string }>("/api/users/register", {
+    request<{ user: any; message: string; requiresVerification?: boolean; email?: string }>("/api/users/register", {
       method: "POST",
       body: payload,
     }),
@@ -95,6 +96,17 @@ export const api = {
       method: "POST",
       body: { email, name, newPassword },
     }),
+  verifyOtp: (email: string, otp: string) =>
+    request<{ message: string; verified: boolean }>("/api/users/verify-otp", {
+      method: "POST",
+      body: { email, otp },
+    }),
+  resendOtp: (email: string) =>
+    request<{ message: string }>("/api/users/resend-otp", {
+      method: "POST",
+      body: { email },
+    }),
+
   getProfile: (token: string) =>
     request<{ user: { id: number; name: string; email: string; role: "user" | "lecturer" } }>(
       "/api/users/me",

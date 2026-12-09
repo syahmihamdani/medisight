@@ -12,3 +12,5 @@ export const JWT_SECRET = process.env.JWT_SECRET || "devsecret";
 export const PORT = process.env.PORT || 5000;
 export const DATABASE_URL = process.env.DATABASE_URL;
 export const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+export const EMAIL_USER = process.env.EMAIL_USER;
+export const EMAIL_APP_PASSWORD = process.env.EMAIL_APP_PASSWORD;

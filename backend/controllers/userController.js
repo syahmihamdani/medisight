@@ -7,28 +7,55 @@ import {
   createUser,
   deleteUser,
   updateUserPassword,
+  setVerificationOtp,
+  verifyUserOtp,
+  updateUnverifiedUser,
 } from "../models/userModel.js";
 
 import { JWT_SECRET } from "../config/env.js";
+import { generateOtp, sendVerificationEmail } from "../services/emailService.js";
 
-// REGISTER (sign up)
+// REGISTER (sign up) — now sends OTP email
 export async function handleRegister(req, res) {
   try {
     const { name, email, password, role } = req.body;
 
     const existing = await getUserByEmail(email);
-    if (existing) return res.status(400).json({ message: "Email already registered" });
-
     const hashedPassword = await bcrypt.hash(password, 10);
-    const user = await createUser(name, email, hashedPassword, role);
+    let user;
 
-    res.status(201).json({ message: "User registered successfully", user });
+    if (existing && existing.is_verified) {
+      return res.status(400).json({ message: "Email already registered" });
+    } else if (existing && !existing.is_verified) {
+      // Allow re-registration: update their details and resend OTP
+      user = await updateUnverifiedUser(email, name, hashedPassword, role);
+    } else {
+      user = await createUser(name, email, hashedPassword, role);
+    }
+
+    // Generate OTP and send verification email
+    const otp = generateOtp();
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+    await setVerificationOtp(email, otp, expiresAt);
+
+    try {
+      await sendVerificationEmail(email, otp);
+    } catch (emailErr) {
+      console.error("Failed to send verification email:", emailErr.message);
+      // Still return success — user can resend later
+    }
+
+    res.status(201).json({
+      message: "Verification email sent. Please check your inbox.",
+      requiresVerification: true,
+      email: user.email,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 }
 
-// LOGIN
+// LOGIN — block unverified users
 export async function handleLogin(req, res) {
   try {
     const { email, password } = req.body;
@@ -37,6 +64,14 @@ export async function handleLogin(req, res) {
 
     const match = await bcrypt.compare(password, user.password_hash);
     if (!match) return res.status(401).json({ message: "Invalid password" });
+
+    if (!user.is_verified) {
+      return res.status(403).json({
+        message: "Email not verified. Please check your inbox for the verification code.",
+        requiresVerification: true,
+        email: user.email,
+      });
+    }
 
     const token = jwt.sign(
       { user_id: user.user_id, email: user.email, role: user.role },
@@ -49,6 +84,54 @@ export async function handleLogin(req, res) {
       token,
       user: { id: user.user_id, name: user.name, email: user.email, role: user.role },
     });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+// VERIFY OTP
+export async function handleVerifyOtp(req, res) {
+  try {
+    const { email, otp } = req.body;
+    if (!email || !otp) {
+      return res.status(400).json({ message: "Email and verification code are required" });
+    }
+
+    const result = await verifyUserOtp(email, otp);
+    if (!result.success) {
+      return res.status(400).json({ message: result.reason });
+    }
+
+    res.json({ message: "Email verified successfully! You can now log in.", verified: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+// RESEND OTP
+export async function handleResendOtp(req, res) {
+  try {
+    const { email } = req.body;
+    if (!email) {
+      return res.status(400).json({ message: "Email is required" });
+    }
+
+    const user = await getUserByEmail(email);
+    if (!user) return res.status(404).json({ message: "User not found" });
+    if (user.is_verified) return res.status(400).json({ message: "Email is already verified" });
+
+    const otp = generateOtp();
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    await setVerificationOtp(email, otp, expiresAt);
+
+    try {
+      await sendVerificationEmail(email, otp);
+    } catch (emailErr) {
+      console.error("Failed to send verification email:", emailErr.message);
+      return res.status(500).json({ message: "Failed to send verification email. Please try again." });
+    }
+
+    res.json({ message: "Verification code resent. Please check your inbox." });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
