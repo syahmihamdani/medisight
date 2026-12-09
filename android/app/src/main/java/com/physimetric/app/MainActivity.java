@@ -1,4 +1,4 @@
-package com.medisight.app;
+package com.physimetric.app;
 
 import com.getcapacitor.BridgeActivity;
 

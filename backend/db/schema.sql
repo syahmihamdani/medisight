@@ -1,4 +1,4 @@
--- MediSight database schema
+-- Physimetric database schema
 -- Run this file once to bootstrap your PostgreSQL database
 
 CREATE TABLE IF NOT EXISTS users (

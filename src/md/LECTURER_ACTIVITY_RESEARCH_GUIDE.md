@@ -2,7 +2,7 @@
 
 ## Overview for Physical Education Lecturers & Researchers
 
-This document explains how the Activity Tracking feature in MediSight supports physical education research and student health monitoring.
+This document explains how the Activity Tracking feature in Physimetric supports physical education research and student health monitoring.
 
 ---
 

@@ -19,7 +19,7 @@ export function SplashScreen() {
       <div className="relative z-10 flex flex-col items-center justify-center text-center px-4 animate-in fade-in zoom-in-95 duration-500">
         <img
           src="/logo.png"
-          alt="Medisight Logo"
+          alt="Physimetric Logo"
           className="w-28 h-28 md:w-36 md:h-36 object-contain"
         />
       </div>

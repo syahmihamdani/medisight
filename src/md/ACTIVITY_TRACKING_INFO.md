@@ -1,7 +1,7 @@
 # Activity Tracking Feature
 
 ## Overview
-The MediSight platform now includes comprehensive physical activity tracking based on the **Compendium of Physical Activities** research by Ainsworth et al. This allows users to log specific activities with their MET (Metabolic Equivalent of Task) values for accurate calorie expenditure calculations.
+The Physimetric platform now includes comprehensive physical activity tracking based on the **Compendium of Physical Activities** research by Ainsworth et al. This allows users to log specific activities with their MET (Metabolic Equivalent of Task) values for accurate calorie expenditure calculations.
 
 ## Features
 

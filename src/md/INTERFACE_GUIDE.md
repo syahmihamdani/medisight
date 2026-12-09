@@ -321,4 +321,4 @@ The interface is designed to be:
 
 ---
 
-**Enjoy your enhanced MediSight experience!** 🎉
+**Enjoy your enhanced Physimetric experience!** 🎉

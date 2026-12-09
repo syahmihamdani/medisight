@@ -3,7 +3,7 @@
 ## 🚀 For Students
 
 ### Step 1: Basic Setup
-1. Log in to MediSight
+1. Log in to Physimetric
 2. Enter your health data (age, gender, height, **weight**)
 3. Activity Tracker will appear after entering weight
 

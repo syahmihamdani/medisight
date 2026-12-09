@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Medisight</string>
-    <string name="title_activity_main">Medisight</string>
-    <string name="package_name">com.medisight.app</string>
-    <string name="custom_url_scheme">com.medisight.app</string>
+    <string name="app_name">Physimetric</string>
+    <string name="title_activity_main">Physimetric</string>
+    <string name="package_name">com.physimetric.app</string>
+    <string name="custom_url_scheme">com.physimetric.app</string>
 </resources>

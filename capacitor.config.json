@@ -1,7 +1,11 @@
 {
-  "appId": "com.medisight.app",
-  "appName": "Medisight",
+  "appId": "com.physimetric.app",
+  "appName": "Physimetric",
   "webDir": "build",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
   "plugins": {
     "SplashScreen": {
       "launchShowDuration": 0,

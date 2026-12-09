@@ -1,4 +1,4 @@
-# Student Guide: Activity Tracking in MediSight
+# Student Guide: Activity Tracking in Physimetric
 
 ## For Students Using the Platform
 
