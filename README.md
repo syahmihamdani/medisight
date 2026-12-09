@@ -56,7 +56,7 @@ It runs as a web app and as an Android app (via Capacitor), and supports English
 │   ├── db/schema.sql     # Database schema
 │   └── index.js          # Server entry
 ├── android/              # Capacitor Android project
-├── base/reports/         # Research and financial reports
+├── reports/              # Research and financial reports
 └── capacitor.config.json
 ```
 
