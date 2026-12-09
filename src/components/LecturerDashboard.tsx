@@ -12,6 +12,7 @@ import { BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Toolti
 import { api, GroupMemberWithMetrics, LecturerGroupSummary } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { GroupAnalysisAI } from './GroupAnalysisAI';
+import { useLanguage } from '../i18n';
 
 type ActivityLogEntry = {
   activityName: string;
@@ -88,6 +89,7 @@ interface LecturerDashboardProps {
 
 export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardProps) {
   const { token, user } = useAuth();
+  const { t } = useLanguage();
   const userName = user?.name || user?.email?.split('@')[0] || "Lecturer";
   const [groups, setGroups] = useState<LecturerGroupSummary[]>([]);
   const [selectedGroup, setSelectedGroup] = useState<string>('all');
@@ -222,9 +224,12 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `medisight_export_${new Date().toISOString().split('T')[0]}.csv`;
+    a.download = `physimetric_export_${new Date().toISOString().split('T')[0]}.csv`;
     a.click();
   };
+
+  const [isCreatingGroup, setIsCreatingGroup] = useState(false);
+  const [isUpdatingGroup, setIsUpdatingGroup] = useState(false);
 
   const copyJoinCode = (code: string) => {
     navigator.clipboard.writeText(code);
@@ -233,8 +238,9 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
   };
 
   const handleCreateGroup = async () => {
-    if (!token || !newGroupName.trim()) return;
+    if (!token || !newGroupName.trim() || isCreatingGroup) return;
     try {
+      setIsCreatingGroup(true);
       const response = await api.createLecturerGroup(token, {
         name: newGroupName,
         description: newGroupDesc,
@@ -246,66 +252,85 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
       };
       const updatedGroups = [newGroup, ...groups];
       setGroups(updatedGroups);
-      await refreshStudents(selectedGroup, updatedGroups);
       setNewGroupName('');
       setNewGroupDesc('');
       setShowNewGroupDialog(false);
+      refreshStudents(selectedGroup, updatedGroups).catch(() => {});
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create group');
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError('Failed to create group');
+      }
+    } finally {
+      setIsCreatingGroup(false);
     }
   };
 
   const handleUpdateGroup = async () => {
-    if (!token || !editingGroup || !editingGroup.name.trim()) return;
+    if (!token || !editingGroup || !editingGroup.name.trim() || isUpdatingGroup) return;
     try {
-      const response = await api.updateLecturerGroup(token, editingGroup.group_id, {
+      setIsUpdatingGroup(true);
+      await api.updateLecturerGroup(token, editingGroup.group_id, {
         name: editingGroup.name,
-        description: editingGroup.description,
+        description: editingGroup.description || '',
       });
-      const updatedGroups = groups.map(g => g.group_id === editingGroup.group_id ? { ...g, ...response.group } : g);
+      const updatedGroups = groups.map((g) =>
+        g.group_id === editingGroup.group_id ? editingGroup : g,
+      );
       setGroups(updatedGroups);
-      await refreshStudents(selectedGroup, updatedGroups);
-      setShowEditGroupDialog(false);
       setEditingGroup(null);
+      setShowEditGroupDialog(false);
+      refreshStudents(selectedGroup, updatedGroups).catch(() => {});
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update group');
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError('Failed to update group');
+      }
+    } finally {
+      setIsUpdatingGroup(false);
     }
   };
 
   const handleDeleteGroup = async (groupId: number) => {
-    if (!token || !window.confirm('Are you sure you want to delete this group? This will not delete the users, but they will no longer be in this group.')) return;
+    if (!token || !window.confirm('Are you sure you want to delete this group?')) return;
     try {
       await api.deleteLecturerGroup(token, groupId);
-      const updatedGroups = groups.filter(g => g.group_id !== groupId);
+      const updatedGroups = groups.filter((g) => g.group_id !== groupId);
       setGroups(updatedGroups);
-      if (selectedGroup === groupId.toString()) {
-        setSelectedGroup('all');
-      }
-      await refreshStudents(selectedGroup === groupId.toString() ? 'all' : selectedGroup, updatedGroups);
+      const newSelection = selectedGroup === groupId.toString() ? 'all' : selectedGroup;
+      setSelectedGroup(newSelection);
+      await refreshStudents(newSelection, updatedGroups);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete group');
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError('Failed to delete group');
+      }
     }
   };
 
+  // Metrics for overview
   const totalStudents = students.length;
-  const bmiValues = students
-    .map((student) => student.bmi)
-    .filter((value): value is number => typeof value === 'number');
-  const avgBmi =
-    bmiValues.length > 0
-      ? (bmiValues.reduce((sum, value) => sum + value, 0) / bmiValues.length).toFixed(1)
-      : '0';
+  const avgBmi = useMemo(() => {
+    const validBmis = students.map((s) => s.bmi).filter((b): b is number => b !== undefined);
+    if (validBmis.length === 0) return '—';
+    const sum = validBmis.reduce((acc, curr) => acc + curr, 0);
+    return (sum / validBmis.length).toFixed(1);
+  }, [students]);
+
   const normalCount = students.filter((s) => s.status === 'Normal').length;
   const atRiskCount = students.filter((s) => s.status === 'Overweight' || s.status === 'Obese').length;
 
   const statusDistribution = useMemo(
     () => [
-      { name: 'Normal', value: students.filter((s) => s.status === 'Normal').length, color: '#10b981' },
-      { name: 'Underweight', value: students.filter((s) => s.status === 'Underweight').length, color: '#f59e0b' },
-      { name: 'Overweight', value: students.filter((s) => s.status === 'Overweight').length, color: '#fb923c' },
-      { name: 'Obese', value: students.filter((s) => s.status === 'Obese').length, color: '#ef4444' },
+      { name: t("bmi.normal"), value: students.filter((s) => s.status === 'Normal').length, color: '#10b981' },
+      { name: t("bmi.underweight"), value: students.filter((s) => s.status === 'Underweight').length, color: '#f59e0b' },
+      { name: t("bmi.overweight"), value: students.filter((s) => s.status === 'Overweight').length, color: '#fb923c' },
+      { name: t("bmi.obese"), value: students.filter((s) => s.status === 'Obese').length, color: '#ef4444' },
     ].filter((item) => item.value > 0),
-    [students],
+    [students, t],
   );
 
   const groupComparison = useMemo(
@@ -318,6 +343,14 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
     [groups],
   );
 
+  const getBmiCategoryLabel = (status: string) => {
+    if (status === 'Normal') return t("bmi.normal");
+    if (status === 'Underweight') return t("bmi.underweight");
+    if (status === 'Overweight') return t("bmi.overweight");
+    if (status === 'Obese') return t("bmi.obese");
+    return status;
+  };
+
   return (
     <div className="p-4 md:p-8 max-w-7xl mx-auto">
       {/* Header */}
@@ -328,11 +361,11 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
               className="text-3xl text-gray-900 mb-2 flex items-center gap-3"
               style={{ fontWeight: 600 }}
             >
-              Welcome back, {userName}!
+              {t("lecturer.welcome", { name: userName })}
             </h1>
             <p className="text-gray-600 flex items-center gap-2 mb-4">
               <Users className="w-4 h-4 text-[#4FC3F7]" />
-              Manage your student cohorts and analyze health trends
+              {t("lecturer.subtitle")}
             </p>
             {error && <p className="text-sm text-red-600 mt-3 p-3 bg-red-50 rounded-lg border border-red-100 animate-in fade-in">{error}</p>}
           </div>
@@ -349,42 +382,42 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
               <CardHeader className="p-4 pb-2">
                 <CardTitle className="text-xs text-gray-600 flex items-center gap-2 uppercase tracking-wider font-semibold">
                   <Users className="w-3.5 h-3.5" />
-                  Total Students
+                  {t("lecturer.totalStudents")}
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-4 pt-0">
                 <div className="text-2xl font-bold text-[#0288D1]">{totalStudents}</div>
-                <p className="text-[10px] text-gray-500 mt-0.5">Active participants</p>
+                <p className="text-[10px] text-gray-500 mt-0.5">{t("lecturer.activeParticipants")}</p>
               </CardContent>
             </Card>
 
             <Card className="shadow-lg border-0 bg-gradient-to-br from-[#A5D6A7]/10 to-white transition-all hover:scale-[1.02] duration-300">
               <CardHeader className="p-4 pb-2">
-                <CardTitle className="text-xs text-gray-600 uppercase tracking-wider font-semibold">Average BMI</CardTitle>
+                <CardTitle className="text-xs text-gray-600 uppercase tracking-wider font-semibold">{t("lecturer.avgBmi")}</CardTitle>
               </CardHeader>
               <CardContent className="p-4 pt-0">
                 <div className="text-2xl font-bold text-[#2E7D32]">{avgBmi}</div>
-                <p className="text-[10px] text-gray-500 mt-0.5">Group average</p>
+                <p className="text-[10px] text-gray-500 mt-0.5">{t("lecturer.groupAverage")}</p>
               </CardContent>
             </Card>
 
             <Card className="shadow-lg border-0 bg-gradient-to-br from-green-50/30 to-white transition-all hover:scale-[1.02] duration-300">
               <CardHeader className="p-4 pb-2">
-                <CardTitle className="text-xs text-gray-600 uppercase tracking-wider font-semibold">Normal Weight</CardTitle>
+                <CardTitle className="text-xs text-gray-600 uppercase tracking-wider font-semibold">{t("lecturer.normalWeight")}</CardTitle>
               </CardHeader>
               <CardContent className="p-4 pt-0">
                 <div className="text-2xl font-bold text-green-600">{normalCount}</div>
-                <p className="text-[10px] text-gray-500 mt-0.5">Healthy students</p>
+                <p className="text-[10px] text-gray-500 mt-0.5">{t("lecturer.healthyStudents")}</p>
               </CardContent>
             </Card>
 
             <Card className="shadow-lg border-0 bg-gradient-to-br from-red-50 to-white transition-all hover:scale-[1.02] duration-300">
               <CardHeader className="p-4 pb-2">
-                <CardTitle className="text-xs text-gray-600 uppercase tracking-wider font-semibold">At Risk</CardTitle>
+                <CardTitle className="text-xs text-gray-600 uppercase tracking-wider font-semibold">{t("lecturer.atRisk")}</CardTitle>
               </CardHeader>
               <CardContent className="p-4 pt-0">
                 <div className="text-2xl font-bold text-red-600">{atRiskCount}</div>
-                <p className="text-[10px] text-gray-500 mt-0.5">Need attention</p>
+                <p className="text-[10px] text-gray-500 mt-0.5">{t("lecturer.needAttention")}</p>
               </CardContent>
             </Card>
           </div>
@@ -395,8 +428,8 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
             <Card className="shadow-lg border-0">
               <CardHeader>
-                <CardTitle>BMI Status Distribution</CardTitle>
-                <CardDescription>Student health status breakdown</CardDescription>
+                <CardTitle>{t("lecturer.bmiDistribution")}</CardTitle>
+                <CardDescription>{t("lecturer.studentBreakdown")}</CardDescription>
               </CardHeader>
               <CardContent>
                 <ResponsiveContainer width="100%" height={300}>
@@ -423,8 +456,8 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
 
             <Card className="shadow-lg border-0">
               <CardHeader>
-                <CardTitle>Average BMI by Group</CardTitle>
-                <CardDescription>Compare health metrics across groups</CardDescription>
+                <CardTitle>{t("lecturer.avgBmiByGroup")}</CardTitle>
+                <CardDescription>{t("lecturer.compareMetrics")}</CardDescription>
               </CardHeader>
               <CardContent>
                 <ResponsiveContainer width="100%" height={300}>
@@ -449,9 +482,9 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
               <div className="space-y-1">
                 <CardTitle className="flex items-center gap-2 text-xl">
                   <User className="w-5 h-5 text-[#4FC3F7]" />
-                  Student Health Records
+                  {t("lecturer.studentHealthRecords")}
                 </CardTitle>
-                <CardDescription>Detailed view of all student health metrics</CardDescription>
+                <CardDescription>{t("lecturer.detailedView")}</CardDescription>
               </div>
               <Button
                 onClick={handleExportData}
@@ -460,19 +493,19 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
                 disabled={students.length === 0}
               >
                 <Download className="w-4 h-4 mr-2" />
-                Export Results
+                {t("lecturer.exportResults")}
               </Button>
             </CardHeader>
             <CardContent>
               <div className="mb-4">
-                <Label>Filter by Group</Label>
+                <Label>{t("lecturer.filterByGroup")}</Label>
                 <select
                   className="w-full md:w-64 mt-2 h-10 rounded-md border border-input bg-background px-3"
                   value={selectedGroup}
                   onChange={(e) => setSelectedGroup(e.target.value)}
                   disabled={loadingGroups}
                 >
-                  <option value="all">All Groups</option>
+                  <option value="all">{t("lecturer.allGroups")}</option>
                   {groups.map(group => (
                     <option key={group.group_id} value={group.group_id.toString()}>
                       {group.name}
@@ -483,18 +516,18 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
 
               {loadingGroups || studentsLoading ? (
                 <div className="py-8 text-center">
-                  <p className="text-sm text-gray-500">Loading student records...</p>
+                  <p className="text-sm text-gray-500">{t("lecturer.loadingRecords")}</p>
                 </div>
               ) : groups.length === 0 ? (
                 <div className="py-8 text-center">
                   <p className="text-sm text-gray-500">
-                    No groups yet. Create one to start collecting student data.
+                    {t("lecturer.noGroupsYet")}
                   </p>
                 </div>
               ) : students.length === 0 ? (
                 <div className="py-8 text-center">
                   <p className="text-sm text-gray-500">
-                    No student data yet. Ask learners to join your groups and log their metrics.
+                    {t("lecturer.noStudentDataYet")}
                   </p>
                 </div>
               ) : (
@@ -503,14 +536,14 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
                     <TableHeader>
                       <TableRow>
                         <TableHead>ID</TableHead>
-                        <TableHead>Name</TableHead>
-                        <TableHead>Group</TableHead>
-                        <TableHead>Age</TableHead>
+                        <TableHead>{t("login.fullName")}</TableHead>
+                        <TableHead>{t("nav.groups")}</TableHead>
+                        <TableHead>{t("dashboard.age")}</TableHead>
                         <TableHead>BMI</TableHead>
                         <TableHead>BMR</TableHead>
                         <TableHead>TEE</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Activity</TableHead>
+                        <TableHead>{t("history.status")}</TableHead>
+                        <TableHead>{t("history.activityLevel")}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -527,7 +560,7 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
                                 <span>{student.name}</span>
                                 {student.activityLogs.length > 0 && (
                                   <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-[#4FC3F7] border-[#4FC3F7]/30">
-                                    {student.activityLogs.length} activities
+                                    {t("lecturer.activitiesCount", { count: student.activityLogs.length })}
                                   </Badge>
                                 )}
                                 <ChevronDown className={`w-3.5 h-3.5 text-gray-400 transition-transform duration-200 ${expandedStudent === student.id ? 'rotate-180' : ''}`} />
@@ -548,7 +581,7 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
                                   text-white border-0
                                 `}
                               >
-                                {student.status}
+                                {getBmiCategoryLabel(student.status)}
                               </Badge>
                             </TableCell>
                             <TableCell>{student.activity}</TableCell>
@@ -559,16 +592,16 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
                                 <div className="bg-gradient-to-r from-[#4FC3F7]/5 to-[#A5D6A7]/5 border-t border-b border-[#4FC3F7]/10 px-6 py-4 animate-in fade-in slide-in-from-top-2 duration-200">
                                   <div className="flex items-center gap-2 mb-3">
                                     <Activity className="w-4 h-4 text-[#4FC3F7]" />
-                                    <h4 className="text-sm font-semibold text-gray-700">Activity Log — {student.name}</h4>
+                                    <h4 className="text-sm font-semibold text-gray-700">{t("lecturer.activityLogFor", { name: student.name })}</h4>
                                     {student.activityCalories != null && (
                                       <Badge className="bg-[#A5D6A7] text-white border-0 text-xs ml-auto">
                                         <Zap className="w-3 h-3 mr-1" />
-                                        {Math.round(student.activityCalories)} kcal/day from activities
+                                        {t("lecturer.kcalFromActivities", { kcal: Math.round(student.activityCalories) })}
                                       </Badge>
                                     )}
                                   </div>
                                   {student.activityLogs.length === 0 ? (
-                                    <p className="text-sm text-gray-400 italic">No activities logged yet.</p>
+                                    <p className="text-sm text-gray-400 italic">{t("lecturer.noActivitiesLoggedYet")}</p>
                                   ) : (
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                                       {student.activityLogs.map((log, idx) => {
@@ -629,23 +662,23 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
         <TabsContent value="groups" className="space-y-10 page-transition">
           <div className="flex justify-between items-center">
             <div>
-              <h3 className="text-xl">Manage Student Groups</h3>
-              <p className="text-sm text-gray-600 mt-1">Create and organize groups for research cohorts</p>
+              <h3 className="text-xl">{t("lecturer.manageGroups")}</h3>
+              <p className="text-sm text-gray-600 mt-1">{t("lecturer.manageGroupsDesc")}</p>
             </div>
             <Button onClick={() => setShowNewGroupDialog(true)} className="bg-[#4FC3F7] hover:bg-[#4FC3F7]/90 text-white">
               <Plus className="w-4 h-4 mr-2" />
-              New Group
+              {t("lecturer.newGroup")}
             </Button>
           </div>
 
           {loadingGroups ? (
             <div className="py-12 text-center">
-              <p className="text-sm text-gray-500">Loading your groups...</p>
+              <p className="text-sm text-gray-500">{t("lecturer.loadingGroups")}</p>
             </div>
           ) : groups.length === 0 ? (
             <div className="py-12 text-center">
               <p className="text-sm text-gray-500">
-                No groups yet. Create one to start collecting student data.
+                {t("lecturer.noGroupsYet")}
               </p>
             </div>
           ) : (
@@ -658,20 +691,20 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
                   </CardHeader>
                   <CardContent className="space-y-3">
                     <div className="flex justify-between text-sm">
-                      <span className="text-gray-600">Students:</span>
+                      <span className="text-gray-600">{t("lecturer.studentsCount")}</span>
                       <span className="font-medium">{group.students ?? 0}</span>
                     </div>
                     <div className="flex justify-between text-sm">
-                      <span className="text-gray-600">Avg BMI:</span>
+                      <span className="text-gray-600">{t("lecturer.avgBmi")}:</span>
                       <span className="font-medium">{group.avgBmi ?? '—'}</span>
                     </div>
                     <div className="flex justify-between text-sm items-center border rounded-md px-3 py-2">
-                      <span className="text-gray-600">Join Code:</span>
+                      <span className="text-gray-600">{t("lecturer.joinCodeLabel")}</span>
                       <button
                         className="text-sm font-mono text-[#4FC3F7]"
                         onClick={() => copyJoinCode(group.join_code)}
                       >
-                        {copiedCode === group.join_code ? 'Copied!' : group.join_code}
+                        {copiedCode === group.join_code ? t("lecturer.copied") : group.join_code}
                       </button>
                     </div>
                     <div className="pt-2 flex gap-2">
@@ -684,7 +717,7 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
                         }}
                       >
                         <BarChart3 className="w-4 h-4 mr-2" />
-                        Details
+                        {t("lecturer.details")}
                       </Button>
                       <Button
                         variant="outline"
@@ -719,14 +752,14 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
             <Card className="shadow-lg border-0">
               <CardContent className="py-12 text-center">
                 <p className="text-gray-500 mb-4">
-                  Create at least one group to use AI analysis
+                  {t("lecturer.createAtLeastOneGroup")}
                 </p>
                 <Button
                   onClick={() => setShowNewGroupDialog(true)}
                   className="bg-[#4FC3F7] hover:bg-[#4FC3F7]/90 text-white"
                 >
                   <Plus className="w-4 h-4 mr-2" />
-                  Create Your First Group
+                  {t("lecturer.createFirstGroup")}
                 </Button>
               </CardContent>
             </Card>
@@ -738,30 +771,30 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
       <Dialog open={showNewGroupDialog} onOpenChange={setShowNewGroupDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Create New Group</DialogTitle>
-            <DialogDescription>Add a new student group for monitoring</DialogDescription>
+            <DialogTitle>{t("lecturer.createNewGroup")}</DialogTitle>
+            <DialogDescription>{t("lecturer.addGroupDesc")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 pt-4">
             <div className="space-y-2">
-              <Label htmlFor="groupName">Group Name</Label>
+              <Label htmlFor="groupName">{t("lecturer.groupName")}</Label>
               <Input
                 id="groupName"
-                placeholder="e.g., Physics Year 2"
+                placeholder={t("lecturer.groupNamePlaceholder")}
                 value={newGroupName}
                 onChange={(e) => setNewGroupName(e.target.value)}
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="groupDesc">Description</Label>
+              <Label htmlFor="groupDesc">{t("lecturer.description")}</Label>
               <Input
                 id="groupDesc"
-                placeholder="Brief description"
+                placeholder={t("lecturer.descPlaceholder")}
                 value={newGroupDesc}
                 onChange={(e) => setNewGroupDesc(e.target.value)}
               />
             </div>
-            <Button onClick={handleCreateGroup} className="w-full bg-[#4FC3F7] hover:bg-[#4FC3F7]/90 text-white">
-              Create Group
+            <Button onClick={handleCreateGroup} disabled={isCreatingGroup} className="w-full bg-[#4FC3F7] hover:bg-[#4FC3F7]/90 text-white">
+              {isCreatingGroup ? t("common.pleaseWait") || "Creating..." : t("lecturer.createGroupBtn")}
             </Button>
           </div>
         </DialogContent>
@@ -770,13 +803,13 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
       <Dialog open={showEditGroupDialog} onOpenChange={setShowEditGroupDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit Group</DialogTitle>
-            <DialogDescription>Update group details</DialogDescription>
+            <DialogTitle>{t("lecturer.editGroup")}</DialogTitle>
+            <DialogDescription>{t("lecturer.updateGroupDesc")}</DialogDescription>
           </DialogHeader>
           {editingGroup && (
             <div className="space-y-4 pt-4">
               <div className="space-y-2">
-                <Label htmlFor="editGroupName">Group Name</Label>
+                <Label htmlFor="editGroupName">{t("lecturer.groupName")}</Label>
                 <Input
                   id="editGroupName"
                   value={editingGroup.name}
@@ -784,15 +817,15 @@ export function LecturerDashboard({ activeTab, onTabChange }: LecturerDashboardP
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="editGroupDesc">Description</Label>
+                <Label htmlFor="editGroupDesc">{t("lecturer.description")}</Label>
                 <Input
                   id="editGroupDesc"
                   value={editingGroup.description || ''}
                   onChange={(e) => setEditingGroup({ ...editingGroup, description: e.target.value })}
                 />
               </div>
-              <Button onClick={handleUpdateGroup} className="w-full bg-[#4FC3F7] hover:bg-[#4FC3F7]/90 text-white">
-                Save Changes
+              <Button onClick={handleUpdateGroup} disabled={isUpdatingGroup} className="w-full bg-[#4FC3F7] hover:bg-[#4FC3F7]/90 text-white">
+                {isUpdatingGroup ? t("common.pleaseWait") || "Saving..." : t("lecturer.saveChanges")}
               </Button>
             </div>
           )}

@@ -36,6 +36,7 @@ import {
 import { GroupJoin } from "./GroupJoin";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../i18n";
 
 interface HealthMetrics {
   bmi: number;
@@ -64,10 +65,11 @@ export function UserDashboard({
   onNavigate,
 }: UserDashboardProps) {
   const { token } = useAuth();
+  const { t } = useLanguage();
 
   // Initialize state from localStorage or defaults
   const [formData, setFormData] = useState(() => {
-    const saved = localStorage.getItem('medisight_form_data');
+    const saved = localStorage.getItem('physimetric_form_data') || localStorage.getItem('medisight_form_data');
     return saved ? JSON.parse(saved) : {
       age: "",
       gender: "male",
@@ -77,19 +79,19 @@ export function UserDashboard({
   });
 
   const [metrics, setMetrics] = useState<HealthMetrics | null>(() => {
-    const saved = localStorage.getItem('medisight_metrics');
+    const saved = localStorage.getItem('physimetric_metrics') || localStorage.getItem('medisight_metrics');
     return saved ? JSON.parse(saved) : null;
   });
 
   const [isCalculating, setIsCalculating] = useState(false);
   const [activeTab, setActiveTab] = useState(() => {
-    const saved = localStorage.getItem('medisight_active_tab');
+    const saved = localStorage.getItem('physimetric_active_tab') || localStorage.getItem('medisight_active_tab');
     return saved || "body";
   });
   const resultsPanelRef = useRef<HTMLDivElement>(null);
 
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>(() => {
-    const saved = localStorage.getItem('medisight_activity_logs');
+    const saved = localStorage.getItem('physimetric_activity_logs') || localStorage.getItem('medisight_activity_logs');
     return saved ? JSON.parse(saved) : [];
   });
 
@@ -113,19 +115,19 @@ export function UserDashboard({
 
   // Persist to localStorage whenever data changes
   useEffect(() => {
-    localStorage.setItem('medisight_form_data', JSON.stringify(formData));
+    localStorage.setItem('physimetric_form_data', JSON.stringify(formData));
   }, [formData]);
 
   useEffect(() => {
-    localStorage.setItem('medisight_activity_logs', JSON.stringify(activityLogs));
+    localStorage.setItem('physimetric_activity_logs', JSON.stringify(activityLogs));
   }, [activityLogs]);
 
   useEffect(() => {
-    localStorage.setItem('medisight_metrics', JSON.stringify(metrics));
+    localStorage.setItem('physimetric_metrics', JSON.stringify(metrics));
   }, [metrics]);
 
   useEffect(() => {
-    localStorage.setItem('medisight_active_tab', activeTab);
+    localStorage.setItem('physimetric_active_tab', activeTab);
   }, [activeTab]);
 
   useEffect(() => {
@@ -153,7 +155,7 @@ export function UserDashboard({
 
   const handleActivityChange = (activities: ActivityLog[]) => {
     setActivityLogs(activities);
-    localStorage.setItem('medisight_activity_logs', JSON.stringify(activities));
+    localStorage.setItem('physimetric_activity_logs', JSON.stringify(activities));
     if (formData.age && formData.height && formData.weight) {
       calculateMetrics(false, activities);
     }
@@ -414,7 +416,7 @@ export function UserDashboard({
       const hasSubstantialChange = lastSavedDataRef.current !== currentDataHash;
 
       setMetrics(newMetrics);
-      localStorage.setItem('medisight_metrics', JSON.stringify(newMetrics));
+      localStorage.setItem('physimetric_metrics', JSON.stringify(newMetrics));
       setIsCalculating(false);
 
       if (shouldScroll) {
@@ -493,10 +495,10 @@ export function UserDashboard({
       {/* Welcome Header */}
       <div className="mb-8">
         <h1 className="text-3xl mb-2 font-bold text-slate-800">
-          Health Indicator Calculator
+          {t("dashboard.title")}
         </h1>
         <p className="text-gray-600">
-          Enter your metrics to calculate your BMI, BMR, TEE, and Physical Activity Level
+          {t("dashboard.subtitle")}
         </p>
       </div>
 
@@ -509,10 +511,10 @@ export function UserDashboard({
                 <CardHeader className="bg-gradient-to-r from-[#4FC3F7]/10 to-[#A5D6A7]/10">
                   <CardTitle className="flex items-center gap-2">
                     <User className="w-5 h-5 text-[#4FC3F7]" />
-                   Personal Data & Measurements
+                   {t("dashboard.personalData")}
                   </CardTitle>
                   <CardDescription>
-                    Enter your basic body measurements to calculate your baseline metabolic rate
+                    {t("dashboard.personalDataDesc")}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="pt-6">
@@ -523,7 +525,7 @@ export function UserDashboard({
                         className="flex items-center gap-2"
                       >
                         <Calendar className="w-4 h-4 text-[#4FC3F7]" />
-                        Age (years)
+                        {t("dashboard.age")}
                       </Label>
                       <Input
                         id="age"
@@ -541,7 +543,7 @@ export function UserDashboard({
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="gender">Gender</Label>
+                      <Label htmlFor="gender">{t("dashboard.gender")}</Label>
                       <Select
                         value={formData.gender}
                         onValueChange={(value: "male" | "female") =>
@@ -555,9 +557,9 @@ export function UserDashboard({
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="male">Male</SelectItem>
+                          <SelectItem value="male">{t("dashboard.male")}</SelectItem>
                           <SelectItem value="female">
-                            Female
+                            {t("dashboard.female")}
                           </SelectItem>
                         </SelectContent>
                       </Select>
@@ -569,7 +571,7 @@ export function UserDashboard({
                         className="flex items-center gap-2"
                       >
                         <Ruler className="w-4 h-4 text-[#4FC3F7]" />
-                        Height (cm)
+                        {t("dashboard.height")}
                       </Label>
                       <Input
                         id="height"
@@ -592,7 +594,7 @@ export function UserDashboard({
                         className="flex items-center gap-2"
                       >
                         <Scale className="w-4 h-4 text-[#4FC3F7]" />
-                        Weight (kg)
+                        {t("dashboard.weight")}
                       </Label>
                       <Input
                         id="weight"
@@ -629,12 +631,12 @@ export function UserDashboard({
                       {isCalculating ? (
                         <>
                           <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2"></div>
-                          Calculating...
+                          {t("dashboard.calculating")}
                         </>
                       ) : (
                         <>
                           <Activity className="w-5 h-5 mr-2" />
-                          Calculate & Log Activities →
+                          {t("dashboard.calculateAndLog")}
                         </>
                       )}
                     </Button>
@@ -656,12 +658,12 @@ export function UserDashboard({
                         {isCalculating ? (
                           <>
                             <div className="w-4 h-4 border-2 border-[#4FC3F7] border-t-transparent rounded-full animate-spin mr-2"></div>
-                            Recalculating...
+                            {t("dashboard.recalculating")}
                           </>
                         ) : (
                           <>
                             <Activity className="w-4 h-4 mr-2 text-[#4FC3F7]" />
-                            Recalculate Metrics
+                            {t("dashboard.recalculateMetrics")}
                           </>
                         )}
                       </Button>
@@ -673,7 +675,7 @@ export function UserDashboard({
                         style={{ backgroundColor: '#4FC3F7' }}
                       >
                         <Zap className="w-4 h-4 mr-2" />
-                        View Logged Activities →
+                        {t("dashboard.viewLoggedActivities")}
                       </Button>
                     </div>
                   )}
@@ -688,14 +690,14 @@ export function UserDashboard({
                     <div>
                       <CardTitle className="flex items-center gap-2">
                         <Zap className="w-5 h-5 text-[#A5D6A7]" />
-                        Physical Activity Log
+                        {t("dashboard.activityLog")}
                       </CardTitle>
                       <CardDescription className="mt-1">
-                        Log physical activities from the 2011 Compendium to update your TEE in real-time!
+                        {t("dashboard.activityLogDesc")}
                       </CardDescription>
                     </div>
                     <Button variant="ghost" size="sm" onClick={() => setActiveTab("body")} className="shrink-0 text-gray-500">
-                      ← Back
+                      {t("dashboard.back")}
                     </Button>
                   </div>
                 </CardHeader>
@@ -750,7 +752,7 @@ export function UserDashboard({
                     className="text-xs text-gray-500 hover:text-[#4FC3F7] transition-colors inline-flex items-center gap-1.5 underline decoration-dashed underline-offset-4 cursor-pointer"
                   >
                     <Users className="w-3.5 h-3.5 text-[#4FC3F7]" />
-                    Got a group code?
+                    {t("dashboard.gotGroupCode")}
                   </button>
                 </div>
               ) : (
@@ -758,13 +760,13 @@ export function UserDashboard({
                   <div className="flex items-center justify-between px-1">
                     <span className="text-xs text-gray-500 font-medium flex items-center gap-1">
                       <Users className="w-3.5 h-3.5 text-[#4FC3F7]" />
-                      Join a Class / Group
+                      {t("dashboard.joinClassGroup")}
                     </span>
                     <button
                       onClick={() => setShowGroupJoin(false)}
                       className="text-xs text-gray-400 hover:text-gray-600 font-medium cursor-pointer"
                     >
-                      Hide ✕
+                      {t("dashboard.hide")}
                     </button>
                   </div>
                   <GroupJoin
@@ -808,21 +810,21 @@ export function UserDashboard({
             <div className="flex items-center justify-between flex-wrap gap-2">
               <h2 className="text-2xl flex items-center gap-2 font-bold text-slate-800">
                 <Activity className="w-6 h-6 text-[#4FC3F7]" />
-                Your Results
+                {t("dashboard.yourResults")}
               </h2>
               {loadingMetrics && (
                 <Badge className="bg-gray-200 text-gray-700 border-0">
-                  Loading...
+                  {t("dashboard.loading")}
                 </Badge>
               )}
               {!loadingMetrics && activityLogs.length > 0 && (
                 <Badge className="bg-[#A5D6A7] text-white border-0">
-                  ✓ Using {activityLogs.length} logged {activityLogs.length === 1 ? "activity" : "activities"}
+                  {t("dashboard.usingActivities", { count: activityLogs.length, label: activityLogs.length === 1 ? t("dashboard.activity") : t("dashboard.activities") })}
                 </Badge>
               )}
               {!loadingMetrics && activityLogs.length === 0 && (
                 <Badge variant="outline" className="text-gray-500 border-dashed">
-                  No activities logged (Sedentary)
+                  {t("dashboard.noActivitiesLogged")}
                 </Badge>
               )}
             </div>
@@ -832,7 +834,7 @@ export function UserDashboard({
                 {/* Row 1: Physical Activity Level Card */}
                 {(() => {
                   const pal = metrics.tee / metrics.bmr;
-                  const level = pal < 1.4 ? "Sedentary" : pal < 1.6 ? "Lightly Active" : pal < 1.9 ? "Moderately Active" : "Very Active";
+                  const level = pal < 1.4 ? t("level.sedentary") : pal < 1.6 ? t("level.lightlyActive") : pal < 1.9 ? t("level.moderatelyActive") : t("level.veryActive");
                   const gradient = pal < 1.4 ? "from-red-100 to-red-50 border-red-200"
                     : pal < 1.6 ? "from-green-100 to-green-50 border-green-200"
                       : pal < 1.9 ? "from-green-200 to-green-100 border-green-300"
@@ -846,6 +848,14 @@ export function UserDashboard({
                       : pal < 1.9 ? "text-green-600"
                         : "text-purple-500";
 
+                  const getCategoryLabel = (cat: string) => {
+                    if (cat === "Underweight") return t("bmi.underweight");
+                    if (cat === "Normal") return t("bmi.normal");
+                    if (cat === "Overweight") return t("bmi.overweight");
+                    if (cat === "Obese") return t("bmi.obese");
+                    return cat;
+                  };
+
                   return (
                     <Card className={`shadow-xl border overflow-hidden bg-gradient-to-br ${gradient} transition-all duration-500`}>
                       <CardContent className="p-6">
@@ -854,18 +864,18 @@ export function UserDashboard({
                             <Activity className={`w-7 h-7 ${iconColor}`} />
                           </div>
                           <div className="flex-1 text-center sm:text-left">
-                            <p className="text-xs text-gray-500 font-medium uppercase tracking-wide mb-1">Physical Activity Level</p>
+                            <p className="text-xs text-gray-500 font-medium uppercase tracking-wide mb-1">{t("dashboard.physicalActivityLevel")}</p>
                             <div className={`text-3xl font-bold mb-1 ${textColor}`}>{level}</div>
                             <p className="text-xs text-gray-500">
-                              PAL Score: {pal.toFixed(2)}
-                              {activityLogs.length > 0 && ` · ${activityLogs.length} logged ${activityLogs.length === 1 ? "activity" : "activities"}`}
+                              {t("dashboard.palScore")} {pal.toFixed(2)}
+                              {activityLogs.length > 0 && ` · ${activityLogs.length} ${t("dashboard.loggedActivities")} ${activityLogs.length === 1 ? t("dashboard.activity") : t("dashboard.activities")}`}
                             </p>
                           </div>
                           {metrics.activityCalories !== undefined && metrics.activityCalories > 0 && (
                             <div className="inline-flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-full shadow-sm shrink-0">
                               <Flame className="w-4 h-4 text-orange-500" />
                               <span className="text-xs text-gray-600">
-                                +<span className="font-bold text-[#A5D6A7]">{metrics.activityCalories} kcal/day</span>
+                                +<span className="font-bold text-[#A5D6A7]">{metrics.activityCalories} {t("dashboard.kcalDay")}</span>
                               </span>
                             </div>
                           )}
@@ -889,9 +899,9 @@ export function UserDashboard({
                     <CardContent className="p-4 pt-0">
                       <div className="text-3xl font-bold mb-1">{metrics.bmi}</div>
                       <Badge className={`${metrics.categoryColor} text-white border-0 text-[10px] px-2 py-0.5`}>
-                        {metrics.bmiCategory}
+                        {metrics.bmiCategory === "Underweight" ? t("bmi.underweight") : metrics.bmiCategory === "Normal" ? t("bmi.normal") : metrics.bmiCategory === "Overweight" ? t("bmi.overweight") : metrics.bmiCategory === "Obese" ? t("bmi.obese") : metrics.bmiCategory}
                       </Badge>
-                      <p className="text-[10px] text-gray-400 mt-2">Normal: 18.5–24.9</p>
+                      <p className="text-[10px] text-gray-400 mt-2">{t("dashboard.normalRange")}</p>
                     </CardContent>
                   </Card>
 
@@ -906,11 +916,11 @@ export function UserDashboard({
                     </CardHeader>
                     <CardContent className="p-4 pt-0">
                       <div className="text-3xl font-bold mb-1">{metrics.tee}</div>
-                      <p className="text-xs text-gray-500">kcal/day</p>
+                      <p className="text-xs text-gray-500">{t("dashboard.kcalDay")}</p>
                       {metrics.activityCalories !== undefined && metrics.activityCalories > 0 ? (
-                        <p className="text-[10px] text-[#A5D6A7] mt-2 font-medium">+{metrics.activityCalories} kcal exercise</p>
+                        <p className="text-[10px] text-[#A5D6A7] mt-2 font-medium">+{metrics.activityCalories} {t("dashboard.kcalExercise")}</p>
                       ) : (
-                        <p className="text-[10px] text-gray-400 mt-2">Sedentary baseline</p>
+                        <p className="text-[10px] text-gray-400 mt-2">{t("dashboard.sedentaryBaseline")}</p>
                       )}
                     </CardContent>
                   </Card>
@@ -926,8 +936,8 @@ export function UserDashboard({
                     </CardHeader>
                     <CardContent className="p-4 pt-0">
                       <div className="text-3xl font-bold mb-1">{metrics.bmr}</div>
-                      <p className="text-xs text-gray-500">kcal/day</p>
-                      <p className="text-[10px] text-gray-400 mt-2">Burned at rest</p>
+                      <p className="text-xs text-gray-500">{t("dashboard.kcalDay")}</p>
+                      <p className="text-[10px] text-gray-400 mt-2">{t("dashboard.burnedAtRest")}</p>
                     </CardContent>
                   </Card>
                 </div>
@@ -940,7 +950,7 @@ export function UserDashboard({
                     style={{ backgroundColor: '#4FC3F7' }}
                   >
                     <Zap className="w-4 h-4 mr-2" />
-                    View Health Recommendations →
+                    {t("dashboard.viewHealthRecommendations")}
                   </Button>
                 </div>
                 {saveMessage && (
@@ -951,8 +961,8 @@ export function UserDashboard({
               <Card className="shadow-sm border border-dashed p-6 text-center text-gray-400">
                 <p className="text-sm">
                   {loadingMetrics
-                    ? "Loading your latest metrics..."
-                    : "No metrics calculated yet. Enter your details on the left to see results in real time!"}
+                    ? t("dashboard.loadingLatestMetrics")
+                    : t("dashboard.noMetricsYet")}
                 </p>
               </Card>
             )}

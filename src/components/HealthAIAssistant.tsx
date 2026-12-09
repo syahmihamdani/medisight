@@ -15,10 +15,11 @@ import { useAuth } from "../context/AuthContext";
 import { Alert, AlertDescription } from "./ui/alert";
 import { buildUserFallbackAdvice } from "../utils/aiFallbacks";
 import { formatAIResponse } from "../utils/formatAIResponse";
+import { useLanguage } from "../i18n";
 
 function getLocalMetrics(): { bmi: number; bmr: number; tee: number; bmiCategory: string } | null {
   try {
-    const raw = localStorage.getItem('medisight_metrics');
+    const raw = localStorage.getItem('physimetric_metrics') || localStorage.getItem('medisight_metrics');
     if (!raw) return null;
     const m = JSON.parse(raw);
     if (m && typeof m.bmi === 'number' && typeof m.bmr === 'number' && typeof m.tee === 'number') {
@@ -46,6 +47,7 @@ export function HealthAIAssistant({ onNavigate }: HealthAIAssistantProps) {
   const [error, setError] = useState("");
   const [hasAskedFirstQuestion, setHasAskedFirstQuestion] = useState(false);
   const [localMetrics] = useState(getLocalMetrics);
+  const { t } = useLanguage();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -110,22 +112,21 @@ export function HealthAIAssistant({ onNavigate }: HealthAIAssistantProps) {
   };
 
   const exampleQuestions = [
-    "What does my BMI mean for my health?",
-    "How can I improve my activity level?",
-    "What's a healthy calorie intake for me?",
-    "Should I be concerned about my metrics?",
-    "How does my TEE compare to recommendations?",
+    t("ai.q1"),
+    t("ai.q2"),
+    t("ai.q3"),
+    t("ai.q4"),
+    t("ai.q5"),
   ];
 
   return (
     <div className="max-w-4xl mx-auto px-4 md:px-8 py-8">
       <div className="mb-6">
         <h1 className="text-3xl font-bold text-gray-900 mb-2">
-          Health AI Assistant
+          {t("ai.title")}
         </h1>
         <p className="text-gray-600">
-          Ask questions about your health metrics and get personalized advice
-          based on your calculated BMI, BMR, TEE, and activity levels.
+          {t("ai.subtitle")}
         </p>
       </div>
 
@@ -143,10 +144,10 @@ export function HealthAIAssistant({ onNavigate }: HealthAIAssistantProps) {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <MessageCircle className="w-5 h-5 text-[#4FC3F7]" />
-                Chat with AI Assistant
+                {t("ai.chatTitle")}
               </CardTitle>
               <CardDescription>
-                Your questions will be answered based on your latest health metrics
+                {t("ai.chatDesc")}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -155,8 +156,8 @@ export function HealthAIAssistant({ onNavigate }: HealthAIAssistantProps) {
                 {messages.length === 0 && !hasAskedFirstQuestion && (
                   <div className="text-center py-12 text-gray-500">
                     <MessageCircle className="w-12 h-12 mx-auto mb-4 text-gray-300" />
-                    <p className="mb-2">Start a conversation about your health</p>
-                    <p className="text-sm">Ask questions like:</p>
+                    <p className="mb-2">{t("ai.startConversation")}</p>
+                    <p className="text-sm">{t("ai.askLike")}</p>
                     <ul className="text-sm mt-2 space-y-1">
                       {exampleQuestions.slice(0, 3).map((q, idx) => (
                         <li key={idx} className="text-gray-400">• {q}</li>
@@ -207,7 +208,7 @@ export function HealthAIAssistant({ onNavigate }: HealthAIAssistantProps) {
                   <div className="flex justify-start">
                     <div className="bg-gray-100 rounded-lg p-4 flex items-center gap-2">
                       <Loader2 className="w-4 h-4 animate-spin text-[#4FC3F7]" />
-                      <span className="text-gray-600">AI is thinking...</span>
+                      <span className="text-gray-600">{t("ai.thinking")}</span>
                     </div>
                   </div>
                 )}
@@ -218,14 +219,14 @@ export function HealthAIAssistant({ onNavigate }: HealthAIAssistantProps) {
                 <Textarea
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}
-                  placeholder="Ask a question about your health metrics..."
+                  placeholder={t("ai.placeholder")}
                   rows={3}
                   className="resize-none"
                   disabled={loading}
                 />
                 <div className="flex justify-between items-center">
                   <p className="text-xs text-gray-500">
-                    Responses are based on your latest calculated metrics
+                    {t("ai.responsesBasedOn")}
                   </p>
                   <Button
                     type="submit"
@@ -235,12 +236,12 @@ export function HealthAIAssistant({ onNavigate }: HealthAIAssistantProps) {
                     {loading ? (
                       <>
                         <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                        Processing...
+                        {t("ai.processing")}
                       </>
                     ) : (
                       <>
                         <Send className="w-4 h-4 mr-2" />
-                        Send
+                        {t("ai.send")}
                       </>
                     )}
                   </Button>
@@ -255,13 +256,13 @@ export function HealthAIAssistant({ onNavigate }: HealthAIAssistantProps) {
           {/* Current Metrics Card */}
           {localMetrics && (() => {
             const pal = localMetrics.tee / localMetrics.bmr;
-            const palLabel = pal < 1.4 ? "Sedentary" : pal < 1.6 ? "Lightly Active" : pal < 1.9 ? "Moderately Active" : "Very Active";
+            const palLabel = pal < 1.4 ? t("level.sedentary") : pal < 1.6 ? t("level.lightlyActive") : pal < 1.9 ? t("level.moderatelyActive") : t("level.veryActive");
             const palColor = pal < 1.4 ? "text-red-600" : pal < 1.6 ? "text-green-600" : pal < 1.9 ? "text-green-700" : "text-purple-600";
             return (
               <Card className="shadow-lg border-0 bg-gradient-to-br from-[#4FC3F7]/10 to-white">
                 <CardHeader>
-                  <CardTitle className="text-sm">Your Current Metrics</CardTitle>
-                  <CardDescription className="text-xs">Data used for AI responses</CardDescription>
+                  <CardTitle className="text-sm">{t("ai.yourMetrics")}</CardTitle>
+                  <CardDescription className="text-xs">{t("ai.dataUsedFor")}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2">
                   <div className="flex justify-between text-sm">
@@ -277,7 +278,7 @@ export function HealthAIAssistant({ onNavigate }: HealthAIAssistantProps) {
                     <span className="font-bold">{localMetrics.tee} <span className="font-normal text-gray-400">kcal</span></span>
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span className="text-gray-500">Activity</span>
+                    <span className="text-gray-500">{t("history.activityLevel")}</span>
                     <span className={`font-bold ${palColor}`}>{palLabel}</span>
                   </div>
                 </CardContent>
@@ -287,7 +288,7 @@ export function HealthAIAssistant({ onNavigate }: HealthAIAssistantProps) {
           {/* Quick Actions */}
           <Card className="shadow-lg border-0 bg-gradient-to-br from-[#4FC3F7]/10 to-white">
             <CardHeader>
-              <CardTitle className="text-lg">Quick Actions</CardTitle>
+              <CardTitle className="text-lg">{t("ai.quickActions")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               <Button
@@ -295,14 +296,14 @@ export function HealthAIAssistant({ onNavigate }: HealthAIAssistantProps) {
                 className="w-full justify-start h-11 border-[#4FC3F7]/30 hover:bg-[#4FC3F7]/10"
                 onClick={() => onNavigate("dashboard")}
               >
-                Back to Dashboard
+                {t("ai.backToDashboard")}
               </Button>
               <Button
                 variant="outline"
                 className="w-full justify-start h-11 border-[#A5D6A7]/30 hover:bg-[#A5D6A7]/10"
                 onClick={() => onNavigate("recommendations")}
               >
-                View Recommendations
+                {t("ai.viewRecommendations")}
               </Button>
             </CardContent>
           </Card>
@@ -310,8 +311,8 @@ export function HealthAIAssistant({ onNavigate }: HealthAIAssistantProps) {
           {/* Example Questions */}
           <Card className="shadow-lg border-0 bg-gradient-to-br from-blue-50 to-white">
             <CardHeader>
-              <CardTitle className="text-lg">Example Questions</CardTitle>
-              <CardDescription>Click to ask</CardDescription>
+              <CardTitle className="text-lg">{t("ai.exampleQuestions")}</CardTitle>
+              <CardDescription>{t("ai.clickToAsk")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">
               {exampleQuestions.map((q, idx) => (
@@ -335,4 +336,3 @@ export function HealthAIAssistant({ onNavigate }: HealthAIAssistantProps) {
     </div>
   );
 }
-

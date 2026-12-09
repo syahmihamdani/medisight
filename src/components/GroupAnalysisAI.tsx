@@ -17,6 +17,7 @@ import { useAuth } from "../context/AuthContext";
 import { Alert, AlertDescription } from "./ui/alert";
 import { buildGroupFallbackAnalysis } from "../utils/aiFallbacks";
 import { formatAIResponse } from "../utils/formatAIResponse";
+import { useLanguage } from "../i18n";
 
 interface GroupAnalysisAIProps {
   groups: LecturerGroupSummary[];
@@ -24,6 +25,7 @@ interface GroupAnalysisAIProps {
 
 export function GroupAnalysisAI({ groups }: GroupAnalysisAIProps) {
   const { token } = useAuth();
+  const { t } = useLanguage();
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [analysisType, setAnalysisType] = useState<"summary" | "custom">("summary");
   const [customPrompt, setCustomPrompt] = useState("");
@@ -103,9 +105,9 @@ export function GroupAnalysisAI({ groups }: GroupAnalysisAIProps) {
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-xl font-semibold">AI-Powered Group Analysis</h3>
+        <h3 className="text-xl font-semibold">{t("aiGroup.title")}</h3>
         <p className="text-sm text-gray-600 mt-1">
-          Get AI-generated summaries and insights from multiple student groups for research purposes
+          {t("aiGroup.desc")}
         </p>
       </div>
 
@@ -122,17 +124,17 @@ export function GroupAnalysisAI({ groups }: GroupAnalysisAIProps) {
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-lg">
               <Sparkles className="w-5 h-5 text-[#4FC3F7]" />
-              Analysis Configuration
+              {t("aiGroup.selectCohort")}
             </CardTitle>
             <CardDescription>
-              Select one or more groups for comparative analysis
+              {t("aiGroup.selectAtLeastOne")}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
             {/* Group Selection */}
             <div className="space-y-3">
               <div className="flex justify-between items-center">
-                <Label className="text-sm font-medium">Select Groups</Label>
+                <Label className="text-sm font-medium">{t("nav.groups")}</Label>
                 <div className="flex gap-3">
                   <button
                     onClick={() => setSelectedGroupIds(selectedGroupIds.length === groups.length ? [] : groups.map(g => g.group_id.toString()))}
@@ -146,7 +148,7 @@ export function GroupAnalysisAI({ groups }: GroupAnalysisAIProps) {
               {groups.length > 5 && (
                 <div className="relative">
                   <Input
-                    placeholder="Search groups..."
+                    placeholder={t("aiGroup.searchCohorts")}
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="h-8 text-xs pl-8"
@@ -173,7 +175,7 @@ export function GroupAnalysisAI({ groups }: GroupAnalysisAIProps) {
                       />
                       <div className="flex-1 min-w-0">
                         <div className="text-sm font-medium truncate">{group.name}</div>
-                        <div className="text-[10px] text-gray-500">{group.students} students</div>
+                        <div className="text-[10px] text-gray-500">{group.students} {t("nav.students").toLowerCase()}</div>
                       </div>
                     </label>
                   ))
@@ -188,7 +190,7 @@ export function GroupAnalysisAI({ groups }: GroupAnalysisAIProps) {
                     {selectedGroups.length} selected
                   </Badge>
                   <Badge variant="outline" className="bg-white text-[10px] py-0">
-                    {totalSelectedStudents} students total
+                    {t("aiGroup.selectedStudentsCount", { count: totalSelectedStudents })}
                   </Badge>
                 </div>
               )}
@@ -196,48 +198,48 @@ export function GroupAnalysisAI({ groups }: GroupAnalysisAIProps) {
 
             {/* Analysis Type */}
             <div className="space-y-2">
-              <Label htmlFor="analysisType">Analysis Type</Label>
+              <Label htmlFor="analysisType">{t("aiGroup.analysisType")}</Label>
               <div className="flex gap-2">
                 <Button
+                  type="button"
                   variant={analysisType === "summary" ? "default" : "outline"}
-                  onClick={() => setAnalysisType("summary")}
-                  className={analysisType === "summary" ? "bg-[#4FC3F7] hover:bg-[#29B6F6] flex-1" : "flex-1"}
                   size="sm"
+                  onClick={() => setAnalysisType("summary")}
+                  className={analysisType === "summary" ? "bg-[#4FC3F7] text-white" : ""}
                 >
-                  Standard Summary
+                  {t("aiGroup.overallSummary")}
                 </Button>
                 <Button
+                  type="button"
                   variant={analysisType === "custom" ? "default" : "outline"}
-                  onClick={() => setAnalysisType("custom")}
-                  className={analysisType === "custom" ? "bg-[#4FC3F7] hover:bg-[#29B6F6] flex-1" : "flex-1"}
                   size="sm"
+                  onClick={() => setAnalysisType("custom")}
+                  className={analysisType === "custom" ? "bg-[#4FC3F7] text-white" : ""}
                 >
-                  Custom Analysis
+                  {t("aiGroup.customPrompt")}
                 </Button>
               </div>
             </div>
 
-            {/* Custom Prompt */}
             {analysisType === "custom" && (
               <div className="space-y-2">
-                <Label htmlFor="customPrompt">Custom Analysis</Label>
                 <Textarea
-                  id="customPrompt"
+                  placeholder={t("aiGroup.customPromptPlaceholder")}
                   value={customPrompt}
                   onChange={(e) => setCustomPrompt(e.target.value)}
-                  placeholder="Describe what you want the AI to analyze or focus on..."
-                  rows={4}
-                  className="resize-none"
+                  rows={3}
+                  className="text-sm"
                 />
+                <p className="text-xs text-gray-400">{t("aiGroup.sampleQueries")}</p>
                 <div className="space-y-1">
-                  <p className="text-xs text-gray-500">Example prompts:</p>
                   {examplePrompts.slice(0, 3).map((prompt, idx) => (
                     <button
                       key={idx}
+                      type="button"
                       onClick={() => setCustomPrompt(prompt)}
-                      className="block w-full text-left text-xs p-2 rounded border border-gray-200 hover:border-[#4FC3F7] hover:bg-[#4FC3F7]/5 transition-colors"
+                      className="text-xs text-left text-[#4FC3F7] hover:underline block truncate w-full"
                     >
-                      {prompt}
+                      • {prompt}
                     </button>
                   ))}
                 </div>
@@ -246,91 +248,53 @@ export function GroupAnalysisAI({ groups }: GroupAnalysisAIProps) {
 
             <Button
               onClick={handleAnalyze}
-              disabled={
-                selectedGroupIds.length === 0 ||
-                loading ||
-                (analysisType === "custom" && !customPrompt.trim())
-              }
-              className="w-full bg-[#4FC3F7] hover:bg-[#29B6F6]"
+              disabled={selectedGroupIds.length === 0 || loading}
+              className="w-full bg-[#4FC3F7] hover:bg-[#4FC3F7]/90 text-white"
             >
               {loading ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Analyzing...
+                  {t("aiGroup.generating")}
                 </>
               ) : (
                 <>
                   <Sparkles className="w-4 h-4 mr-2" />
-                  Generate Analysis
+                  {t("aiGroup.runAnalysis")}
                 </>
               )}
             </Button>
           </CardContent>
         </Card>
 
-        {/* Output Section */}
-        <Card className="shadow-lg border-0 bg-white">
-          <CardHeader>
-            <CardTitle>Analysis Results</CardTitle>
-            <CardDescription>
-              {groupInfo
-                ? `Analysis for ${groupInfo.memberCount} members`
-                : "Results will appear here"}
-            </CardDescription>
+        {/* Results Section */}
+        <Card className="shadow-lg border-0 bg-white min-h-[400px] flex flex-col">
+          <CardHeader className="pb-3 border-b">
+            <CardTitle className="text-lg flex items-center justify-between">
+              <span>{t("aiGroup.insightsTitle")}</span>
+              {groupInfo && (
+                <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
+                  {groupInfo.studentCount} students
+                </Badge>
+              )}
+            </CardTitle>
           </CardHeader>
-          <CardContent>
-            {loading && (
-              <div className="flex flex-col items-center justify-center py-12 text-gray-500">
-                <Loader2 className="w-8 h-8 animate-spin text-[#4FC3F7] mb-4" />
-                <p>AI is analyzing the group data...</p>
-                <p className="text-sm mt-2">This may take a few moments</p>
+          <CardContent className="pt-4 flex-1 flex flex-col justify-between">
+            {loading ? (
+              <div className="flex-1 flex flex-col items-center justify-center text-gray-400 py-12">
+                <Loader2 className="w-8 h-8 animate-spin text-[#4FC3F7] mb-3" />
+                <p className="text-sm font-medium">{t("aiGroup.generating")}</p>
               </div>
-            )}
-
-            {!loading && !response && (
-              <div className="text-center py-12 text-gray-500">
-                <Sparkles className="w-12 h-12 mx-auto mb-4 text-gray-300" />
-                <p>Select groups and generate analysis to see results</p>
+            ) : response ? (
+              <div className="prose prose-sm max-w-none space-y-4">
+                {formatAIResponse(response)}
               </div>
-            )}
-
-            {response && (
-              <div className="space-y-4">
-                {groupInfo && (
-                  <div className="flex gap-2 flex-wrap pb-4 border-b">
-                    <Badge variant="outline" className="text-[10px]">
-                      Groups: {groupInfo.groupNames}
-                    </Badge>
-                    <Badge variant="outline" className="text-[10px]">
-                      Members: {groupInfo.memberCount}
-                    </Badge>
-                    <Badge variant="outline" className="text-[10px]">
-                      Metrics: {groupInfo.metricsCount}
-                    </Badge>
-                  </div>
-                )}
-                <div className="bg-gradient-to-br from-gray-50 to-white p-6 rounded-lg border border-gray-200 shadow-sm">
-                  <div className="prose prose-sm max-w-none text-gray-700 text-justify">
-                    {formatAIResponse(response)}
-                  </div>
-                </div>
-                <div className="pt-4 border-t">
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      const blob = new Blob([response], { type: "text/plain" });
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement("a");
-                      a.href = url;
-                      a.download = `group-analysis-${selectedGroupIds.join("-")}-${new Date().toISOString().split("T")[0]}.txt`;
-                      a.click();
-                      URL.revokeObjectURL(url);
-                    }}
-                    className="w-full"
-                  >
-                    Download Analysis
-                  </Button>
-                </div>
+            ) : (
+              <div className="flex-1 flex flex-col items-center justify-center text-gray-400 py-12">
+                <Sparkles className="w-12 h-12 mb-3 text-gray-200" />
+                <p className="text-sm text-gray-500 font-medium">No analysis generated yet</p>
+                <p className="text-xs text-gray-400 mt-1 max-w-xs text-center">
+                  Select one or more cohorts on the left and click "Run AI Analysis"
+                </p>
               </div>
             )}
           </CardContent>

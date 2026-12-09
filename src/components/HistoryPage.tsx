@@ -7,10 +7,11 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Responsi
 import { ArrowLeft, Calendar, TrendingUp, TrendingDown, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { api, MetricRecord } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../i18n';
 
 function getLocalMetrics() {
   try {
-    const raw = localStorage.getItem('medisight_metrics');
+    const raw = localStorage.getItem('physimetric_metrics') || localStorage.getItem('medisight_metrics');
     if (!raw) return null;
     return JSON.parse(raw);
   } catch {
@@ -32,6 +33,7 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
   const itemsPerPage = 5;
   const { token } = useAuth();
   const [localMetrics] = useState(getLocalMetrics);
+  const { t } = useLanguage();
 
   useEffect(() => {
     if (!token) return;
@@ -57,15 +59,22 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
     fetchHistory();
   }, [token]);
 
+  const levelMap: Record<string, string> = {
+    sedentary: t("level.sedentary"),
+    light: t("level.lightlyActive"),
+    moderate: t("level.moderatelyActive"),
+    very_active: t("level.veryActive"),
+  };
+
+  const categoryMap: Record<string, string> = {
+    Underweight: t("bmi.underweight"),
+    Normal: t("bmi.normal"),
+    Overweight: t("bmi.overweight"),
+    Obese: t("bmi.obese"),
+  };
+
   const formattedHistory = useMemo(
     () => {
-      const levelMap: Record<string, string> = {
-        sedentary: "Sedentary",
-        light: "Lightly Active",
-        moderate: "Moderately Active",
-        very_active: "Very Active",
-      };
-
       let combined = historyData.map((metric) => ({
         id: metric.metric_id,
         date: new Date(metric.recorded_at).toLocaleString([], { 
@@ -79,13 +88,14 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
         bmr: metric.bmr,
         tee: metric.tee,
         activity: levelMap[metric.activity_level] || metric.activity_level,
-        status: metric.bmi_category,
+        status: categoryMap[metric.bmi_category] || metric.bmi_category,
+        rawStatus: metric.bmi_category,
         rawDate: metric.recorded_at,
       }));
 
       return combined;
     },
-    [historyData],
+    [historyData, t],
   );
 
   const filteredData = useMemo(() => {
@@ -123,10 +133,9 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
   }, [filteredData]);
 
   const latestBMI = formattedHistory[0]?.bmi ?? 0;
-  const previousBMI = formattedHistory[1]?.bmi ?? latestBMI;
-  const bmiChange = latestBMI - previousBMI;
-
   const hasData = formattedHistory.length > 0;
+
+  const getBmiCategoryLabel = (cat: string) => categoryMap[cat] || cat;
 
   return (
     <div className="p-4 md:p-8 max-w-7xl mx-auto animate-in fade-in duration-500">
@@ -137,21 +146,21 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
           className="mb-6 text-[#4FC3F7] hover:bg-[#4FC3F7]/10 p-0"
         >
           <ArrowLeft className="w-4 h-4 mr-2" />
-          Back to Dashboard
+          {t("history.backToDashboard")}
         </Button>
         <div className="flex items-center justify-between flex-wrap gap-6">
           <div>
             <h1 className="text-3xl mb-1 flex items-center gap-3 font-bold text-slate-800">
               <TrendingUp className="w-8 h-8 text-[#4FC3F7]" />
-              My Health History
+              {t("history.title")}
             </h1>
-            <p className="text-slate-500">Track and filter your progress over time</p>
+            <p className="text-slate-500">{t("history.subtitle")}</p>
           </div>
           
           <div className="flex items-center gap-3">
             <div className="flex items-center bg-slate-100/50 p-1 rounded-xl border border-slate-200/60">
               <div className="flex items-center px-3 gap-2">
-                <span className="text-[10px] font-semibold text-slate-400 uppercase">From</span>
+                <span className="text-[10px] font-semibold text-slate-400 uppercase">{t("history.from")}</span>
                 <input
                   type="date"
                   value={startDate}
@@ -161,7 +170,7 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
               </div>
               <div className="w-[1px] h-4 bg-slate-200"></div>
               <div className="flex items-center px-3 gap-2">
-                <span className="text-[10px] font-semibold text-slate-400 uppercase">To</span>
+                <span className="text-[10px] font-semibold text-slate-400 uppercase">{t("history.to")}</span>
                 <input
                   type="date"
                   value={endDate}
@@ -190,22 +199,22 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
         <Card className="shadow-lg border-0 bg-white group hover:scale-[1.02] transition-all">
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-bold uppercase tracking-wider text-slate-400">Total Records</CardTitle>
+            <CardTitle className="text-xs font-bold uppercase tracking-wider text-slate-400">{t("history.totalRecords")}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-slate-800">{formattedHistory.length}</div>
-            <p className="text-xs text-slate-500 mt-2">Measurements recorded</p>
+            <p className="text-xs text-slate-500 mt-2">{t("history.measurementsRecorded")}</p>
           </CardContent>
         </Card>
 
         <Card className="shadow-lg border-0 bg-white group hover:scale-[1.02] transition-all">
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-bold uppercase tracking-wider text-slate-400">Latest BMI</CardTitle>
+            <CardTitle className="text-xs font-bold uppercase tracking-wider text-slate-400">{t("history.latestBMI")}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-slate-800">{localMetrics?.bmi?.toFixed ? localMetrics.bmi.toFixed(1) : (latestBMI?.toFixed ? latestBMI.toFixed(1) : latestBMI)}</div>
-            <Badge className={`${(localMetrics?.bmiCategory || formattedHistory[0]?.status) === 'Normal' ? 'bg-green-500' : (localMetrics?.bmiCategory || formattedHistory[0]?.status) === 'Overweight' ? 'bg-orange-500' : 'bg-red-500'} text-white border-0 mt-2 rounded-full px-3`}>
-              {localMetrics?.bmiCategory || formattedHistory[0]?.status || 'N/A'}
+            <Badge className={`${(localMetrics?.bmiCategory || formattedHistory[0]?.rawStatus) === 'Normal' ? 'bg-green-500' : (localMetrics?.bmiCategory || formattedHistory[0]?.rawStatus) === 'Overweight' ? 'bg-orange-500' : 'bg-red-500'} text-white border-0 mt-2 rounded-full px-3`}>
+              {getBmiCategoryLabel(localMetrics?.bmiCategory || formattedHistory[0]?.rawStatus || 'N/A')}
             </Badge>
           </CardContent>
         </Card>
@@ -215,7 +224,7 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
       {loading && !hasData && (
         <div className="flex flex-col items-center gap-3 py-20 justify-center text-slate-400">
           <Loader2 className="w-8 h-8 animate-spin text-green-500" />
-          <span className="font-medium">Loading your history...</span>
+          <span className="font-medium">{t("history.loadingHistory")}</span>
         </div>
       )}
 
@@ -223,7 +232,7 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
         {/* BMI Trend Chart */}
         <Card className="shadow-lg border-0 overflow-hidden">
           <CardHeader className="bg-slate-50/50">
-            <CardTitle className="text-lg">BMI Trend</CardTitle>
+            <CardTitle className="text-lg">{t("history.bmiTrend")}</CardTitle>
           </CardHeader>
           <CardContent className="pt-6">
             {hasData ? (
@@ -247,7 +256,7 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
             ) : (
               <div className="text-center py-20 bg-slate-50 rounded-2xl">
                 <TrendingUp className="w-12 h-12 text-slate-200 mx-auto mb-4" />
-                <p className="text-sm text-slate-400">No trend data available yet.</p>
+                <p className="text-sm text-slate-400">{t("history.noTrendData")}</p>
               </div>
             )}
           </CardContent>
@@ -256,7 +265,7 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
         {/* Metrics Comparison Chart */}
         <Card className="shadow-lg border-0 overflow-hidden">
           <CardHeader className="bg-slate-50/50">
-            <CardTitle className="text-lg">Daily Burn Comparison</CardTitle>
+            <CardTitle className="text-lg">{t("history.dailyBurnComparison")}</CardTitle>
           </CardHeader>
           <CardContent className="pt-6">
             {hasData ? (
@@ -276,7 +285,7 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
             ) : (
               <div className="text-center py-20 bg-slate-50 rounded-2xl">
                 <Calendar className="w-12 h-12 text-slate-200 mx-auto mb-4" />
-                <p className="text-sm text-slate-400">Historical comparisons will appear here.</p>
+                <p className="text-sm text-slate-400">{t("history.historicalComparisons")}</p>
               </div>
             )}
           </CardContent>
@@ -288,7 +297,7 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
         <CardHeader className="bg-slate-50/50 flex flex-row items-center justify-between py-4 px-6">
           <CardTitle className="flex items-center gap-2 text-lg">
             <Calendar className="w-5 h-5 text-[#4FC3F7]" />
-            Detailed History
+            {t("history.detailedHistory")}
           </CardTitle>
           <div className="flex items-center gap-2">
             <Button
@@ -301,7 +310,7 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
               <ChevronLeft className="w-4 h-4" />
             </Button>
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-              Page {currentPage} of {totalPages || 1}
+              {t("history.page")} {currentPage} {t("history.of")} {totalPages || 1}
             </span>
             <Button
               variant="outline"
@@ -320,24 +329,24 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
               <Table>
                 <TableHeader className="bg-slate-50/30">
                   <TableRow>
-                    <TableHead className="font-bold text-slate-600 px-6">Date</TableHead>
+                    <TableHead className="font-bold text-slate-600 px-6">{t("history.date")}</TableHead>
                     <TableHead className="font-bold text-slate-600">BMI</TableHead>
                     <TableHead className="font-bold text-slate-600">BMR (kcal)</TableHead>
                     <TableHead className="font-bold text-slate-600">TEE (kcal)</TableHead>
-                    <TableHead className="font-bold text-slate-600">Activity Level</TableHead>
-                    <TableHead className="font-bold text-slate-600 px-6 text-right">Status</TableHead>
+                    <TableHead className="font-bold text-slate-600">{t("history.activityLevel")}</TableHead>
+                    <TableHead className="font-bold text-slate-600 px-6 text-right">{t("history.status")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody key={currentPage} className="animate-in fade-in duration-500 slide-in-from-bottom-1">
                   {/* Current session row — injected at top of page 1 from localStorage */}
                   {currentPage === 1 && localMetrics && (() => {
                     const pal = localMetrics.tee / localMetrics.bmr;
-                    const palLabel = pal < 1.4 ? 'Sedentary' : pal < 1.6 ? 'Lightly Active' : pal < 1.9 ? 'Moderately Active' : 'Very Active';
+                    const palLabel = pal < 1.4 ? t("level.sedentary") : pal < 1.6 ? t("level.lightlyActive") : pal < 1.9 ? t("level.moderatelyActive") : t("level.veryActive");
                     const bmiStatusColor = localMetrics.bmiCategory === 'Normal' ? 'bg-green-500' : localMetrics.bmiCategory === 'Overweight' ? 'bg-orange-500' : 'bg-red-500';
                     return (
                       <TableRow className="bg-[#4FC3F7]/8 border-l-4 border-l-[#4FC3F7] border-slate-100">
                         <TableCell className="font-semibold px-6 text-[#4FC3F7]">
-                          <span className="block text-xs">Today (Current)</span>
+                          <span className="block text-xs">{t("history.todayCurrent")}</span>
                         </TableCell>
                         <TableCell className="font-bold text-slate-800">{localMetrics.bmi}</TableCell>
                         <TableCell className="text-slate-600">{localMetrics.bmr}</TableCell>
@@ -345,7 +354,7 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
                         <TableCell className="text-slate-500 text-xs">{palLabel}</TableCell>
                         <TableCell className="px-6 text-right">
                           <Badge className={`${bmiStatusColor} text-white border-0 rounded-full px-3 py-0.5 text-[10px] font-bold`}>
-                            {localMetrics.bmiCategory}
+                            {getBmiCategoryLabel(localMetrics.bmiCategory)}
                           </Badge>
                         </TableCell>
                       </TableRow>
@@ -361,8 +370,8 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
                       <TableCell className="px-6 text-right">
                         <Badge
                           className={`
-                            ${record.status === 'Normal' ? 'bg-green-500' : 
-                              record.status === 'Overweight' ? 'bg-orange-500' : 
+                            ${record.rawStatus === 'Normal' ? 'bg-green-500' : 
+                              record.rawStatus === 'Overweight' ? 'bg-orange-500' : 
                               'bg-red-500'} 
                             text-white border-0 rounded-full px-3 py-0.5 text-[10px] font-bold
                           `}
@@ -377,7 +386,7 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
             </div>
           ) : (
             <div className="text-center py-20 text-slate-400">
-              <p>No records yet. Start logging your metrics from the dashboard.</p>
+              <p>{t("history.noRecords")}</p>
             </div>
           )}
         </CardContent>
@@ -385,4 +394,3 @@ export function HistoryPage({ onNavigate }: HistoryPageProps) {
     </div>
   );
 }
-

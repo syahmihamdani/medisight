@@ -10,6 +10,7 @@ import { Badge } from './ui/badge';
 import { ScrollArea } from './ui/scroll-area';
 import { Plus, Trash2, Search, Calendar, Clock, Zap, ChevronDown, X } from 'lucide-react';
 import { physicalActivities, categories, getActivitiesByCategory, searchActivities } from '../data/physical-activities';
+import { useLanguage } from '../i18n';
 
 export interface ActivityLog {
   id: string;
@@ -50,6 +51,7 @@ export function ActivityTracker({ userWeight, onActivitiesChange, initialActivit
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddingActivity, setIsAddingActivity] = useState(false);
   const [showFullSearch, setShowFullSearch] = useState(false);
+  const { t } = useLanguage();
 
   const [newActivity, setNewActivity] = useState({
     activityId: '',
@@ -137,7 +139,7 @@ export function ActivityTracker({ userWeight, onActivitiesChange, initialActivit
             <CardContent className="pt-4 pb-3">
               <div className="flex items-center gap-1.5 mb-1">
                 <Calendar className="w-3.5 h-3.5 text-[#4FC3F7]" />
-                <p className="text-xs text-gray-500">Activities</p>
+                <p className="text-xs text-gray-500">{t("tracker.activities")}</p>
               </div>
               <p className="text-2xl font-semibold">{activities.length}</p>
             </CardContent>
@@ -146,7 +148,7 @@ export function ActivityTracker({ userWeight, onActivitiesChange, initialActivit
             <CardContent className="pt-4 pb-3">
               <div className="flex items-center gap-1.5 mb-1">
                 <Zap className="w-3.5 h-3.5 text-[#A5D6A7]" />
-                <p className="text-xs text-gray-500">Weekly Burn</p>
+                <p className="text-xs text-gray-500">{t("tracker.weeklyBurn")}</p>
               </div>
               <p className="text-2xl font-semibold">{getTotalWeeklyCalories()} <span className="text-sm font-normal text-gray-500">kcal</span></p>
             </CardContent>
@@ -155,7 +157,7 @@ export function ActivityTracker({ userWeight, onActivitiesChange, initialActivit
             <CardContent className="pt-4 pb-3">
               <div className="flex items-center gap-1.5 mb-1">
                 <Clock className="w-3.5 h-3.5 text-[#4FC3F7]" />
-                <p className="text-xs text-gray-500">Daily Avg</p>
+                <p className="text-xs text-gray-500">{t("tracker.dailyAvg")}</p>
               </div>
               <p className="text-2xl font-semibold">{getAverageDailyCalories()} <span className="text-sm font-normal text-gray-500">kcal</span></p>
             </CardContent>
@@ -166,7 +168,7 @@ export function ActivityTracker({ userWeight, onActivitiesChange, initialActivit
       {/* ─── Logged activity list ─── */}
       {activities.length > 0 && (
         <div className="space-y-2">
-          <p className="text-sm font-medium text-gray-600">Logged Activities</p>
+          <p className="text-sm font-medium text-gray-600">{t("tracker.loggedActivities")}</p>
           <ScrollArea className="max-h-52 rounded-lg border p-3">
             <div className="space-y-2">
               {activities.map((activity) => (
@@ -182,17 +184,17 @@ export function ActivityTracker({ userWeight, onActivitiesChange, initialActivit
                     <p className="text-sm font-medium mb-1">{activity.activityName}</p>
                     <div className="flex items-center gap-3 text-xs text-gray-500">
                       <span className="flex items-center gap-1">
-                        <Clock className="w-3 h-3" />{activity.durationMinutes} min
+                        <Clock className="w-3 h-3" />{activity.durationMinutes} {t("tracker.min")}
                       </span>
                       <span>
                         {activity.frequency === 'daily'
-                          ? 'Daily (7×/week)'
+                          ? t("tracker.dailyLabel")
                           : activity.frequency === 'custom'
-                          ? `${activity.timesPerWeek}×/week`
-                          : 'Once this week'}
+                          ? t("tracker.customLabel", { times: activity.timesPerWeek })
+                          : t("tracker.onceLabel")}
                       </span>
                       <span className="flex items-center gap-1 text-[#A5D6A7]">
-                        <Zap className="w-3 h-3" />{calculateWeeklyCalories(activity)} kcal/week
+                        <Zap className="w-3 h-3" />{calculateWeeklyCalories(activity)} {t("tracker.kcalWeek")}
                       </span>
                     </div>
                   </div>
@@ -216,7 +218,7 @@ export function ActivityTracker({ userWeight, onActivitiesChange, initialActivit
         <div className="space-y-3">
           {/* Quick Pick grid */}
           <p className="text-sm font-medium text-gray-600">
-            {activities.length === 0 ? 'What did you do this week?' : 'Add another activity'}
+            {activities.length === 0 ? t("tracker.whatDidYouDo") : t("tracker.addAnother")}
           </p>
           <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
             {QUICK_PICKS.map((pick) => (
@@ -237,7 +239,7 @@ export function ActivityTracker({ userWeight, onActivitiesChange, initialActivit
             className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-[#4FC3F7] transition-colors mx-auto"
           >
             <Search className="w-3.5 h-3.5" />
-            Browse all 800+ activities from the Compendium
+            {t("tracker.browseAll")}
             <ChevronDown className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -247,7 +249,7 @@ export function ActivityTracker({ userWeight, onActivitiesChange, initialActivit
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-semibold">
-                {selectedActivityData ? selectedActivityData.activity : 'Select an activity'}
+                {selectedActivityData ? selectedActivityData.activity : t("tracker.selectActivity")}
               </p>
               {selectedActivityData && (
                 <p className="text-xs text-gray-500">{selectedActivityData.mets} METs · {selectedActivityData.category}</p>
@@ -262,13 +264,13 @@ export function ActivityTracker({ userWeight, onActivitiesChange, initialActivit
           {showFullSearch && (
             <div className="space-y-3">
               <div className="space-y-1">
-                <Label className="text-xs">Filter by Category</Label>
+                <Label className="text-xs">{t("tracker.filterByCategory")}</Label>
                 <Select value={selectedCategory} onValueChange={setSelectedCategory}>
                   <SelectTrigger className="h-9 text-sm">
-                    <SelectValue placeholder="All categories" />
+                    <SelectValue placeholder={t("tracker.allCategories")} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All categories</SelectItem>
+                    <SelectItem value="all">{t("tracker.allCategories")}</SelectItem>
                     {categories.map((cat) => (
                       <SelectItem key={cat} value={cat}>{cat}</SelectItem>
                     ))}
@@ -276,7 +278,7 @@ export function ActivityTracker({ userWeight, onActivitiesChange, initialActivit
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">Select Activity *</Label>
+                <Label className="text-xs">{t("tracker.selectActivityLabel")}</Label>
                 <Popover>
                   <PopoverTrigger asChild>
                     <Button variant="outline" role="combobox" className="w-full justify-between h-auto min-h-[40px] text-sm">
@@ -286,7 +288,7 @@ export function ActivityTracker({ userWeight, onActivitiesChange, initialActivit
                           <span className="text-xs text-gray-400 ml-2">({selectedActivityData.mets} METs)</span>
                         </span>
                       ) : (
-                        <span className="text-gray-400">Search for an activity...</span>
+                        <span className="text-gray-400">{t("tracker.searchPlaceholder")}</span>
                       )}
                       <Search className="ml-2 h-4 w-4 shrink-0 opacity-40" />
                     </Button>
@@ -294,12 +296,12 @@ export function ActivityTracker({ userWeight, onActivitiesChange, initialActivit
                   <PopoverContent className="w-[380px] p-0" align="start">
                     <Command shouldFilter={false}>
                       <CommandInput
-                        placeholder="Search activities..."
+                        placeholder={t("tracker.searchActivities")}
                         value={searchQuery}
                         onValueChange={setSearchQuery}
                       />
                       <CommandList>
-                        <CommandEmpty>No activity found.</CommandEmpty>
+                        <CommandEmpty>{t("tracker.noActivityFound")}</CommandEmpty>
                         {categories.map((category) => {
                           const categoryActivities = getFilteredActivities().filter(a => a.category === category);
                           if (categoryActivities.length === 0) return null;
@@ -331,7 +333,7 @@ export function ActivityTracker({ userWeight, onActivitiesChange, initialActivit
 
           {/* Duration */}
           <div className="space-y-1">
-            <Label htmlFor="duration" className="text-xs">Duration per session (minutes) *</Label>
+            <Label htmlFor="duration" className="text-xs">{t("tracker.duration")}</Label>
             <Input
               id="duration"
               type="number"
@@ -345,7 +347,7 @@ export function ActivityTracker({ userWeight, onActivitiesChange, initialActivit
 
           {/* Frequency */}
           <div className="space-y-1">
-            <Label htmlFor="frequency" className="text-xs">How often this week?</Label>
+            <Label htmlFor="frequency" className="text-xs">{t("tracker.howOften")}</Label>
             <Select
               value={newActivity.frequency}
               onValueChange={(value: 'once' | 'daily' | 'custom') =>
@@ -356,16 +358,16 @@ export function ActivityTracker({ userWeight, onActivitiesChange, initialActivit
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="once">Once this week</SelectItem>
-                <SelectItem value="daily">Daily (7× per week)</SelectItem>
-                <SelectItem value="custom">Custom frequency</SelectItem>
+                <SelectItem value="once">{t("tracker.onceThisWeek")}</SelectItem>
+                <SelectItem value="daily">{t("tracker.daily")}</SelectItem>
+                <SelectItem value="custom">{t("tracker.customFrequency")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
           {newActivity.frequency === 'custom' && (
             <div className="space-y-1">
-              <Label htmlFor="timesPerWeek" className="text-xs">Times per week</Label>
+              <Label htmlFor="timesPerWeek" className="text-xs">{t("tracker.timesPerWeek")}</Label>
               <Input
                 id="timesPerWeek"
                 type="number"
@@ -382,7 +384,7 @@ export function ActivityTracker({ userWeight, onActivitiesChange, initialActivit
           {/* Calorie preview */}
           {selectedActivityData && newActivity.durationMinutes && (
             <div className="p-3 bg-[#4FC3F7]/10 rounded-lg">
-              <p className="text-xs text-gray-500 mb-1">Estimated calories burned:</p>
+              <p className="text-xs text-gray-500 mb-1">{t("tracker.estimatedCalories")}</p>
               <div className="flex items-baseline gap-2">
                 <span className="text-xl font-semibold">
                   {Math.round(
@@ -392,7 +394,7 @@ export function ActivityTracker({ userWeight, onActivitiesChange, initialActivit
                     (newActivity.frequency === 'daily' ? 7 : newActivity.frequency === 'custom' ? parseInt(newActivity.timesPerWeek) || 1 : 1)
                   )}
                 </span>
-                <span className="text-sm text-gray-500">kcal/week</span>
+                <span className="text-sm text-gray-500">{t("tracker.kcalWeek")}</span>
               </div>
             </div>
           )}
@@ -403,7 +405,7 @@ export function ActivityTracker({ userWeight, onActivitiesChange, initialActivit
             className="w-full bg-gradient-to-r from-[#A5D6A7] to-[#4FC3F7] text-white hover:opacity-90"
           >
             <Plus className="w-4 h-4 mr-2" />
-            Add to Log
+            {t("tracker.addToLog")}
           </Button>
         </div>
       )}

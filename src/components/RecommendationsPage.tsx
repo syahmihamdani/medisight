@@ -5,6 +5,7 @@ import { Badge } from './ui/badge';
 import { Lightbulb, Heart, Activity, Apple, TrendingUp, ArrowLeft, Save, Loader2, Zap, Award } from 'lucide-react';
 import { api, RecommendationResponse } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../i18n';
 
 interface RecommendationsPageProps {
   onNavigate: (page: 'dashboard' | 'history' | 'recommendations' | 'settings') => void;
@@ -14,7 +15,7 @@ interface RecommendationsPageProps {
 // if both exist, because the auto-save may not have completed yet when the user navigates.
 function getLocalMetrics(): { bmi: number; bmr: number; tee: number; bmiCategory: string } | null {
   try {
-    const raw = localStorage.getItem('medisight_metrics');
+    const raw = localStorage.getItem('physimetric_metrics') || localStorage.getItem('medisight_metrics');
     if (!raw) return null;
     const m = JSON.parse(raw);
     if (m && typeof m.bmi === 'number' && typeof m.bmr === 'number' && typeof m.tee === 'number') {
@@ -31,6 +32,7 @@ export function RecommendationsPage({ onNavigate }: RecommendationsPageProps) {
   const [error, setError] = useState('');
   // Snapshot of local metrics (written by dashboard on Calculate)
   const [localMetrics] = useState(getLocalMetrics);
+  const { t, lang } = useLanguage();
 
   useEffect(() => {
     if (!token) return;
@@ -58,6 +60,41 @@ export function RecommendationsPage({ onNavigate }: RecommendationsPageProps) {
 
   const getBMIDetailedAdvice = (category: string) => {
     const cat = category.toLowerCase();
+    if (lang === "id") {
+      if (cat.includes('underweight') || cat.includes('kurang')) {
+        return {
+          title: "Fokus Kepadatan Nutrisi",
+          advice: "Usahakan sedikit surplus kalori. Fokus pada makanan kaya protein dan karbohidrat kompleks. Sertakan latihan beban untuk membangun massa otot tanpa lemak.",
+          color: "border-blue-200 bg-blue-50/50",
+          iconColor: "text-blue-500",
+          icon: TrendingUp
+        };
+      } else if (cat.includes('overweight') || cat.includes('berlebih')) {
+        return {
+          title: "Defisit Kalori Stabil",
+          advice: "Fokus pada defisit berkelanjutan 300-500 kkal. Utamakan sayuran tinggi serat dan protein tanpa lemak agar tetap kenyang sambil meningkatkan pergerakan harian.",
+          color: "border-orange-200 bg-orange-50/50",
+          iconColor: "text-orange-500",
+          icon: Activity
+        };
+      } else if (cat.includes('obese') || cat.includes('obesitas')) {
+        return {
+          title: "Dukungan Metabolisme",
+          advice: "Fokus pada aktivitas berdampak rendah seperti jalan kaki atau berenang untuk melindungi sendi. Utamakan makanan utuh daripada makanan olahan.",
+          color: "border-red-200 bg-red-50/50",
+          iconColor: "text-red-500",
+          icon: Heart
+        };
+      }
+      return {
+        title: "Pemeliharaan Sehat",
+        advice: "Kerja bagus! Berat badan Anda berada dalam kisaran sehat. Fokus pada nutrisi beragam dan aktivitas fisik konsisten untuk mempertahankan keseimbangan ini.",
+        color: "border-green-200 bg-green-50/50",
+        iconColor: "text-green-500",
+        icon: Award
+      };
+    }
+
     if (cat.includes('underweight')) {
       return {
         title: "Nutrient Density Focus",
@@ -94,6 +131,30 @@ export function RecommendationsPage({ onNavigate }: RecommendationsPageProps) {
 
   const getPALDetailedAdvice = (tee: number, bmr: number) => {
     const pal = tee / bmr;
+    if (lang === "id") {
+      if (pal < 1.4) {
+        return {
+          title: "Tingkatkan Langkah Harian",
+          advice: "Aktivitas Anda saat ini minimal. Mulailah dengan menargetkan 7.000 langkah sehari. Perubahan kecil seperti naik tangga dapat meningkatkan laju metabolisme Anda secara signifikan.",
+          color: "border-slate-200 bg-slate-50",
+          iconColor: "text-slate-500"
+        };
+      } else if (pal < 1.7) {
+        return {
+          title: "Bangun Kekuatan Struktur",
+          advice: "Anda aktif! Untuk mencapai tingkat berikutnya, gabungkan 2-3 sesi latihan kekuatan mingguan untuk meningkatkan sensitivitas insulin dan komposisi tubuh.",
+          color: "border-cyan-200 bg-cyan-50",
+          iconColor: "text-cyan-500"
+        };
+      }
+      return {
+        title: "Optimalkan Pemulihan",
+        advice: "Anda sangat aktif! Pastikan Anda makan cukup untuk mendukung permintaan energi yang tinggi ini. Fokus pada kualitas tidur dan hari pemulihan aktif.",
+        color: "border-purple-200 bg-purple-50",
+        iconColor: "text-purple-500"
+      };
+    }
+
     if (pal < 1.4) {
       return {
         title: "Increase Daily Steps",
@@ -118,9 +179,9 @@ export function RecommendationsPage({ onNavigate }: RecommendationsPageProps) {
   };
 
   const sectionConfig = {
-    activity: { icon: Activity, color: 'from-blue-400 to-blue-600', description: 'Improve your weekly movement and exercise routine.' },
-    nutrition: { icon: Apple, color: 'from-green-400 to-green-600', description: 'Dial in your food choices to support your goals.' },
-    lifestyle: { icon: Heart, color: 'from-pink-400 to-pink-600', description: 'Habits outside of the gym influence your progress.' }
+    activity: { icon: Activity, color: 'from-blue-400 to-blue-600', description: t("rec.activityDesc") },
+    nutrition: { icon: Apple, color: 'from-green-400 to-green-600', description: t("rec.nutritionDesc") },
+    lifestyle: { icon: Heart, color: 'from-pink-400 to-pink-600', description: t("rec.lifestyleDesc") }
   } as const;
 
   return (
@@ -133,15 +194,15 @@ export function RecommendationsPage({ onNavigate }: RecommendationsPageProps) {
           className="mb-4 text-[#4FC3F7] hover:bg-[#4FC3F7]/10 transition-all"
         >
           <ArrowLeft className="w-4 h-4 mr-2" />
-          Back to Dashboard
+          {t("rec.backToDashboard")}
         </Button>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl mb-2 flex items-center gap-3">
               <Lightbulb className="w-8 h-8 text-yellow-500" />
-              Your Health Recommendations
+              {t("rec.title")}
             </h1>
-            <p className="text-gray-600">Personalized advice based on your current metrics</p>
+            <p className="text-gray-600">{t("rec.subtitle")}</p>
           </div>
         </div>
       </div>
@@ -149,7 +210,7 @@ export function RecommendationsPage({ onNavigate }: RecommendationsPageProps) {
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20 text-gray-500 gap-4">
           <Loader2 className="w-8 h-8 animate-spin text-[#4FC3F7]" />
-          <span className="font-medium">Crafting your personalized health plan...</span>
+          <span className="font-medium">{t("rec.loading")}</span>
         </div>
       ) : error ? (
         <Card className="mb-8 shadow-lg border-0 bg-red-50 border-red-100">
@@ -160,7 +221,7 @@ export function RecommendationsPage({ onNavigate }: RecommendationsPageProps) {
               className="text-[#4FC3F7] mt-2 p-0 h-auto"
               onClick={() => onNavigate('dashboard')}
             >
-              Go back to dashboard
+              {t("rec.goBack")}
             </Button>
           </CardContent>
         </Card>
@@ -170,7 +231,7 @@ export function RecommendationsPage({ onNavigate }: RecommendationsPageProps) {
             {/* Status & Detailed Insights */}
             <Card className="shadow-lg border-0 bg-white overflow-hidden">
               <CardHeader className="bg-slate-50 border-b border-slate-100">
-                <CardTitle className="text-lg">Health Insights</CardTitle>
+                <CardTitle className="text-lg">{t("rec.healthInsights")}</CardTitle>
               </CardHeader>
               <CardContent className="pt-6 space-y-6">
                 {/* BMI Insight — prefer localStorage metrics for real-time accuracy */}
@@ -200,7 +261,7 @@ export function RecommendationsPage({ onNavigate }: RecommendationsPageProps) {
                   const effectiveBmr = localMetrics?.bmr ?? data.status.bmr;
                   const pal = effectiveTee / effectiveBmr;
                   const insight = getPALDetailedAdvice(effectiveTee, effectiveBmr);
-                  const palCategory = pal < 1.4 ? "Sedentary" : pal < 1.6 ? "Lightly Active" : pal < 1.9 ? "Moderately Active" : "Very Active";
+                  const palCategory = pal < 1.4 ? t("level.sedentary") : pal < 1.6 ? t("level.lightlyActive") : pal < 1.9 ? t("level.moderatelyActive") : t("level.veryActive");
                   const palColor = pal < 1.4 ? "text-red-600 bg-red-50" : pal < 1.6 ? "text-green-600 bg-green-50" : pal < 1.9 ? "text-green-700 bg-green-100" : "text-purple-600 bg-purple-50";
 
                   return (
@@ -245,7 +306,7 @@ export function RecommendationsPage({ onNavigate }: RecommendationsPageProps) {
                       <div className="bg-gray-50 rounded-3xl p-8 md:p-10 border border-gray-100 shadow-inner">
                         <h4 className="mb-6 text-sm font-bold uppercase tracking-widest text-gray-400 flex items-center gap-2">
                           <Zap className="w-4 h-4 text-yellow-500" />
-                          Action Plan
+                          {t("rec.actionPlan")}
                         </h4>
                         <ul className="space-y-4">
                           {rec.suggestions.map((suggestion, idx) => (
@@ -268,13 +329,13 @@ export function RecommendationsPage({ onNavigate }: RecommendationsPageProps) {
       ) : (
         <Card className="mb-8 shadow-lg border-0">
           <CardContent className="py-20 text-center text-gray-500">
-            <p className="mb-4">No metrics detected.</p>
+            <p className="mb-4">{t("rec.noMetrics")}</p>
             <Button
               onClick={() => onNavigate('dashboard')}
               style={{ backgroundColor: '#4FC3F7' }}
               className="text-white rounded-full px-6"
             >
-              Start Measuring
+              {t("rec.startMeasuring")}
             </Button>
           </CardContent>
         </Card>

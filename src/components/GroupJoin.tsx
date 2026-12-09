@@ -7,6 +7,7 @@ import { Badge } from './ui/badge';
 import { Users, UserPlus, LogOut as LeaveIcon, Check, X } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { Alert, AlertDescription } from './ui/alert';
+import { useLanguage } from '../i18n';
 
 interface Group {
   id: string;
@@ -29,25 +30,26 @@ export function GroupJoin({ currentGroup, onJoinGroup, onLeaveGroup, isLoading, 
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { t } = useLanguage();
 
   const handleJoin = async () => {
     setError('');
     setSuccess('');
     
     if (!joinCode.trim()) {
-      setError('Please enter a join code');
+      setError(t("group.pleaseEnterCode"));
       return;
     }
 
     if (!onJoinGroup) {
-      setError('Joining is not available right now.');
+      setError(t("group.joiningNotAvailable"));
       return;
     }
 
     try {
       setIsSubmitting(true);
       await onJoinGroup(joinCode.toUpperCase());
-      setSuccess('Successfully joined the group!');
+      setSuccess(t("group.joinedSuccess"));
       setTimeout(() => {
         setShowJoinDialog(false);
         setJoinCode('');
@@ -57,7 +59,7 @@ export function GroupJoin({ currentGroup, onJoinGroup, onLeaveGroup, isLoading, 
       if (err instanceof Error) {
         setError(err.message);
       } else {
-        setError('Failed to join group. Please try again.');
+        setError(t("group.failedJoin"));
       }
     } finally {
       setIsSubmitting(false);
@@ -73,7 +75,7 @@ export function GroupJoin({ currentGroup, onJoinGroup, onLeaveGroup, isLoading, 
       if (err instanceof Error) {
         setError(err.message);
       } else {
-        setError('Failed to leave group');
+        setError(t("group.failedLeave"));
       }
     } finally {
       setIsSubmitting(false);
@@ -85,9 +87,9 @@ export function GroupJoin({ currentGroup, onJoinGroup, onLeaveGroup, isLoading, 
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Users className="w-5 h-5 text-[#4FC3F7]" />
-          Research Group
+          {t("group.researchGroup")}
         </CardTitle>
-        <CardDescription>Join a lecturer's research group to contribute your data</CardDescription>
+        <CardDescription>{t("group.joinDesc")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {currentGroup ? (
@@ -96,7 +98,7 @@ export function GroupJoin({ currentGroup, onJoinGroup, onLeaveGroup, isLoading, 
               <div className="flex items-start justify-between">
                 <div className="flex-1">
                   <div className="flex items-center gap-2 mb-2">
-                    <Badge className="bg-[#4FC3F7] text-white">Active</Badge>
+                    <Badge className="bg-[#4FC3F7] text-white">{t("group.active")}</Badge>
                   </div>
                   <h4 className="font-medium text-lg mb-1">{currentGroup.name}</h4>
                   <p className="text-sm text-gray-600">{currentGroup.description}</p>
@@ -110,18 +112,18 @@ export function GroupJoin({ currentGroup, onJoinGroup, onLeaveGroup, isLoading, 
               disabled={isSubmitting || isLoading}
             >
               <LeaveIcon className="w-4 h-4 mr-2" />
-              {isSubmitting ? 'Removing...' : 'Leave Group'}
+              {isSubmitting ? t("group.removing") : t("group.leaveGroup")}
             </Button>
             <p className="text-xs text-gray-500 text-center">
-              Your health data will be shared anonymously with the group researcher
+              {t("group.dataSharedAnon")}
             </p>
           </div>
         ) : (
           <div className="space-y-4">
             <div className="p-4 bg-gray-50 rounded-lg border-2 border-dashed border-gray-300 text-center">
               <Users className="w-12 h-12 mx-auto text-gray-400 mb-2" />
-              <p className="text-sm text-gray-600 mb-1">Not in any group</p>
-              <p className="text-xs text-gray-500">Join a research group to participate in studies</p>
+              <p className="text-sm text-gray-600 mb-1">{t("group.notInGroup")}</p>
+              <p className="text-xs text-gray-500">{t("group.joinToParticipate")}</p>
             </div>
             
             <Dialog open={showJoinDialog} onOpenChange={(value) => {
@@ -135,14 +137,14 @@ export function GroupJoin({ currentGroup, onJoinGroup, onLeaveGroup, isLoading, 
               <DialogTrigger asChild>
                 <Button className="w-full bg-gradient-to-r from-[#4FC3F7] to-[#A5D6A7] text-white hover:opacity-90" disabled={isLoading}>
                   <UserPlus className="w-4 h-4 mr-2" />
-                  {isLoading ? 'Loading...' : 'Join a Group'}
+                  {isLoading ? t("common.loading") : t("group.joinAGroup")}
                 </Button>
               </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
-                  <DialogTitle>Join Research Group</DialogTitle>
+                  <DialogTitle>{t("group.joinResearchGroup")}</DialogTitle>
                   <DialogDescription>
-                    Enter the join code provided by your lecturer or researcher
+                    {t("group.enterJoinCode")}
                   </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4 pt-4">
@@ -159,10 +161,10 @@ export function GroupJoin({ currentGroup, onJoinGroup, onLeaveGroup, isLoading, 
                     </Alert>
                   )}
                   <div className="space-y-2">
-                    <Label htmlFor="joinCode">Join Code</Label>
+                    <Label htmlFor="joinCode">{t("group.joinCode")}</Label>
                     <Input
                       id="joinCode"
-                      placeholder="e.g., CS2025"
+                      placeholder={t("group.joinCodePlaceholder")}
                       value={joinCode}
                       onChange={(e) => {
                         setJoinCode(e.target.value.toUpperCase());
@@ -172,7 +174,7 @@ export function GroupJoin({ currentGroup, onJoinGroup, onLeaveGroup, isLoading, 
                       maxLength={10}
                     />
                     <p className="text-xs text-gray-500">
-                      Ask your lecturer for the group join code
+                      {t("group.askLecturer")}
                     </p>
                   </div>
                   <Button 
@@ -183,14 +185,14 @@ export function GroupJoin({ currentGroup, onJoinGroup, onLeaveGroup, isLoading, 
                     {success ? (
                       <>
                         <Check className="w-4 h-4 mr-2" />
-                        Joined Successfully
+                        {t("group.joinedSuccessfully")}
                       </>
                     ) : isSubmitting ? (
-                      "Joining..."
+                      t("group.joining")
                     ) : (
                       <>
                         <UserPlus className="w-4 h-4 mr-2" />
-                        Join Group
+                        {t("group.joinGroupBtn")}
                       </>
                     )}
                   </Button>
@@ -199,11 +201,11 @@ export function GroupJoin({ currentGroup, onJoinGroup, onLeaveGroup, isLoading, 
             </Dialog>
 
             <div className="pt-2 border-t">
-              <p className="text-xs text-gray-600 mb-2">Benefits of joining:</p>
+              <p className="text-xs text-gray-600 mb-2">{t("group.benefitsTitle")}</p>
               <ul className="text-xs text-gray-500 space-y-1 ml-4">
-                <li>• Contribute to research studies</li>
-                <li>• Anonymous data sharing</li>
-                <li>• Help advance health science</li>
+                <li>• {t("group.benefit1")}</li>
+                <li>• {t("group.benefit2")}</li>
+                <li>• {t("group.benefit3")}</li>
               </ul>
             </div>
           </div>
